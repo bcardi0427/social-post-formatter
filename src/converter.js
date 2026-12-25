@@ -273,8 +273,12 @@ function protectInlineEntities(text, tokens, opts, styles, headingStyleFn = null
   let working = text;
 
   if (opts.inlineCode) {
-    working = working.replace(INLINE_CODE_REGEX, (_, doubleInner, singleInner) => {
-      const codeText = doubleInner ?? singleInner;
+    working = working.replace(INLINE_CODE_REGEX, (_, _delim, rawInner) => {
+      // CommonMark: strip one leading and one trailing space if both are present and inner is not all spaces.
+      const codeText =
+        rawInner.length >= 2 && rawInner.startsWith(' ') && rawInner.endsWith(' ') && /[^ ]/.test(rawInner)
+          ? rawInner.slice(1, -1)
+          : rawInner;
       return makePlaceholder(tokens, { type: 'raw', value: toMonospace(codeText) });
     });
   } else if (opts.extractMedia) {

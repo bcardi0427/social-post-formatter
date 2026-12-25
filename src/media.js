@@ -21,7 +21,7 @@ const DATA_MIME_TO_EXT = {
 };
 
 export const FENCED_CODE_REGEX = /^[ \t]{0,3}```([^\n]*)\n([\s\S]*?)^[ \t]{0,3}```[ \t]*$/gm;
-export const INLINE_CODE_REGEX = /``([^\n]+?)``|`([^`\n]+?)`/g;
+export const INLINE_CODE_REGEX = /(?<!`)(`+)(?!`)([^\n]+?)(?<!`)\1(?!`)/g;
 export const LINKED_IMAGE_REGEX = /\[!\[([^\]\n]*)\]\(((?:<[^>\n]+>|[^\s()\n]+|\([^\s()\n]*\))+(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'))?)\)\]\(((?:[^\s()\n]+|\([^\s()\n]*\))+)\)/g;
 export const MARKDOWN_IMAGE_REGEX = /!\[([^\]\n]*)\]\(((?:<[^>\n]+>|[^\s()\n]+|\([^\s()\n]*\))+(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'))?)\)/g;
 export const HTML_IMG_REGEX = /<img\b[^>]*>/gi;

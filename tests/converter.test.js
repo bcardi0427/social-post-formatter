@@ -178,6 +178,12 @@ test('enhanced: inline code and fenced code blocks protect inner Markdown', () =
     'Run 𝚗𝚙𝚖 𝚝𝚎𝚜𝚝 and 𝚜𝚗𝚊𝚔𝚎_𝚌𝚊𝚜𝚎_𝟷 and 𝚊 ` 𝚋'
   );
 
+  // 3- and 4-backtick inline code spans (e.g., showing ```mermaid inline)
+  assert.equal(
+    convertMarkdownToSkool('Use ```` ```mermaid ```` for diagrams and ```a `` b``` inline'),
+    'Use ```𝚖𝚎𝚛𝚖𝚊𝚒𝚍 for diagrams and 𝚊 `` 𝚋 inline'
+  );
+
   const fenced = [
     'Before',
     '```js',
