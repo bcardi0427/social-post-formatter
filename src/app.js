@@ -456,7 +456,11 @@ function flashButtonLabel(button, labelText, durationMs = 2000) {
 }
 
 async function detectLocalServerCapabilities() {
-  if (window.location.protocol === 'file:') {
+  const host = (window.location.hostname || '').toLowerCase();
+  const isLocalHost =
+    window.location.protocol !== 'file:' &&
+    (host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]' || host.endsWith('.local'));
+  if (!isLocalHost) {
     state.localExportAvailable = false;
     return;
   }
