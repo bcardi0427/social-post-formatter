@@ -4,6 +4,12 @@ All notable changes to **Skool & Social Post Formatter** (`social-post-formatter
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.2] - 2026-12-25
+
+### Added
+- **SEO & Favicon Assets:** Added `favicon.svg` (matching the purple-to-amber **S** brand mark), `robots.txt`, `sitemap.xml`, and canonical URL tag in `index.html` for Google Search Console indexing.
+- Updated `Dockerfile` and `deploy.ps1` to include `favicon.svg`, `robots.txt`, and `sitemap.xml`.
+
 ## [1.2.1] - 2026-12-25
 
 ### Added

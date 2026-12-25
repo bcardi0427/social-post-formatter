@@ -23,6 +23,9 @@ try {
 
     $assets = @(
         "index.html",
+        "favicon.svg",
+        "robots.txt",
+        "sitemap.xml",
         "src/unicode-maps.js",
         "src/rtf-parser.js",
         "src/media.js",
