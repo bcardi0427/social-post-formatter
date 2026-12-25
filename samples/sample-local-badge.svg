@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="96" viewBox="0 0 360 96">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4f46e5"/>
+      <stop offset="100%" stop-color="#0ea5e9"/>
+    </linearGradient>
+  </defs>
+  <rect width="360" height="96" rx="14" fill="url(#bg)"/>
+  <text x="180" y="44" text-anchor="middle" fill="#ffffff" font-family="Arial, sans-serif" font-size="20" font-weight="bold">Local Image Attachment</text>
+  <text x="180" y="70" text-anchor="middle" fill="#e0f2fe" font-family="Arial, sans-serif" font-size="13">Extracted from ./sample-local-badge.svg</text>
+</svg>

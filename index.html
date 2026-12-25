@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Skool &amp; Social Post Formatter — Markdown &amp; RTF Unicode Converter</title>
+  <meta name="description" content="Convert Markdown or RTF into Skool- and Facebook-ready Unicode headings, bold, italic, underline, bullets, inline code, links, and dividers—100% local and client-side.">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('skool-formatter-theme');
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var theme = saved === 'dark' || saved === 'light' ? saved : (prefersDark ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', theme);
+      } catch (e) {
+        // Ignore storage access errors
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="./src/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Fallback warning when opened directly via file:// -->
+    <div id="file-protocol-warning" class="protocol-warning" role="alert" hidden>
+      <strong>Local server required for ES modules:</strong>
+      You opened <code>index.html</code> via <code>file://</code>, where browsers block JavaScript module imports.
+      Run <code>npm run serve</code> in the project folder and open <code>http://127.0.0.1:4173</code> instead.
+    </div>
+
+    <header class="site-header">
+      <div class="header-brand">
+        <div class="brand-mark" aria-hidden="true">S</div>
+        <div class="brand-text">
+          <h1>Skool &amp; Social Post Formatter</h1>
+          <p class="brand-subtitle">Convert Markdown or RTF into copy-paste Unicode for Skool &amp; Facebook</p>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <div class="mode-switch target-switch" role="group" aria-label="Target platform">
+          <button
+            type="button"
+            id="target-skool"
+            class="mode-btn is-active"
+            aria-pressed="true"
+            title="Format for Skool.com posts and comments"
+          >
+            Skool
+          </button>
+          <button
+            type="button"
+            id="target-facebook"
+            class="mode-btn mode-btn-fb"
+            aria-pressed="false"
+            title="Format for Facebook (Sans-Serif default, Label — URL previews, #hashtag safe, 18× ━ mobile divider)"
+          >
+            Facebook
+          </button>
+        </div>
+
+        <div id="skool-mode-switch" class="mode-switch" role="group" aria-label="Skool formatting mode">
+          <button
+            type="button"
+            id="mode-enhanced"
+            class="mode-btn is-active"
+            aria-pressed="true"
+            title="Full Skool enhancements: bullets, inline code, links, strikethrough, blockquotes, H4, URL-safe underscores, YAML stripping"
+          >
+            Enhanced Skool
+          </button>
+          <button
+            type="button"
+            id="mode-strict"
+            class="mode-btn"
+            aria-pressed="false"
+            title="Exact parity with skoo.li/tools/skool-formatter (H1-H3, bold, italic, bold-italic, dividers only)"
+          >
+            Strict <code>skoo.li</code>
+          </button>
+        </div>
+
+        <div id="fb-font-switch" class="mode-switch" role="group" aria-label="Facebook emphasis font style" hidden>
+          <button
+            type="button"
+            id="fb-font-sans"
+            class="mode-btn mode-btn-fb is-active"
+            aria-pressed="true"
+            title="Clean Sans-Serif Unicode bold and italic (recommended for mobile Facebook feeds)"
+          >
+            Modern Sans
+          </button>
+          <button
+            type="button"
+            id="fb-font-serif"
+            class="mode-btn mode-btn-fb"
+            aria-pressed="false"
+            title="Classic Serif Unicode bold and italic"
+          >
+            Classic Serif
+          </button>
+        </div>
+
+        <button
+          type="button"
+          id="theme-toggle"
+          class="icon-btn theme-btn"
+          aria-label="Toggle dark mode"
+          title="Switch light/dark theme"
+        >
+          <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+          <span id="theme-label">Dark</span>
+        </button>
+      </div>
+    </header>
+
+    <section class="toggles-bar" aria-label="Enhancement options">
+      <div class="toggles-header">
+        <span class="toggles-title">Enhancement Features</span>
+        <span id="strict-note" class="strict-note" hidden>Locked off in Strict <code>skoo.li</code> mode</span>
+      </div>
+      <div id="feature-toggles" class="toggles-list">
+        <label class="toggle-chip" title="Convert - / * / + lists to • and nested ◦ bullets">
+          <input type="checkbox" data-option="bullets" checked>
+          <span>Bullets</span>
+        </label>
+        <label class="toggle-chip" title="Convert `code` and fenced code blocks to Mathematical Monospace">
+          <input type="checkbox" data-option="inlineCode" checked>
+          <span>Inline Code</span>
+        </label>
+        <label class="toggle-chip" title="Convert [Label](https://url) to Label (https://url)">
+          <input type="checkbox" data-option="links" checked>
+          <span>Links</span>
+        </label>
+        <label class="toggle-chip" title="Convert ~~text~~ with combining Unicode strikethrough">
+          <input type="checkbox" data-option="strikethrough" checked>
+          <span>Strikethrough</span>
+        </label>
+        <label class="toggle-chip" title="Convert RTF \\ul and HTML <u>text</u> using Unicode combining underline">
+          <input type="checkbox" data-option="underline" checked>
+          <span>Underline</span>
+        </label>
+        <label class="toggle-chip" title="Keep #hashtags and @mentions as plain ASCII so Facebook keeps them clickable">
+          <input type="checkbox" data-option="protectSocialTags">
+          <span>Keep <code>#Tags</code> Plain</span>
+        </label>
+        <label class="toggle-chip" title="Convert > quotes to Unicode vertical bar │ prefix">
+          <input type="checkbox" data-option="blockquotes" checked>
+          <span>Blockquotes</span>
+        </label>
+        <label class="toggle-chip" title="Convert #### Heading to Sans-Serif Bold (case preserved)">
+          <input type="checkbox" data-option="h4" checked>
+          <span>H4</span>
+        </label>
+        <label class="toggle-chip" title="Keep underscores inside URLs and snake_case identifiers untouched">
+          <input type="checkbox" data-option="urlSafeUnderscores" checked>
+          <span>URL-Safe <code>_</code></span>
+        </label>
+        <label class="toggle-chip" title="Strip leading --- YAML front matter --- blocks">
+          <input type="checkbox" data-option="stripFrontMatter" checked>
+          <span>Strip YAML Front Matter</span>
+        </label>
+        <label class="toggle-chip" title="Render Mermaid diagrams to PNG and extract Markdown/HTML images for Skool upload">
+          <input type="checkbox" data-option="extractMedia" checked>
+          <span>Extract Mermaid &amp; Images</span>
+        </label>
+      </div>
+    </section>
+
+    <main class="editor-grid">
+      <!-- Left Column: Markdown Input -->
+      <section class="pane pane-input" aria-labelledby="input-heading">
+        <div class="pane-header">
+          <div class="pane-title-group">
+            <h2 id="input-heading">Markdown / RTF Input</h2>
+            <span id="input-format-badge" class="format-badge" title="Auto-detected input format">MD</span>
+            <span class="pane-hint">Type, paste, or drop a <code>.md</code> or <code>.rtf</code> file</span>
+          </div>
+          <div class="pane-actions">
+            <input type="file" id="file-input" accept=".md,.markdown,.rtf,.txt,image/*" multiple hidden>
+            <button type="button" id="btn-load-file" class="btn btn-secondary">Load <code>.md</code> / <code>.rtf</code></button>
+            <button type="button" id="btn-sample" class="btn btn-secondary">MD Sample</button>
+            <button type="button" id="btn-rtf-sample" class="btn btn-secondary">RTF Sample</button>
+            <button type="button" id="btn-mermaid-sample" class="btn btn-secondary">Mermaid Sample</button>
+            <button
+              type="button"
+              id="btn-rich-paste"
+              class="btn btn-secondary btn-toggle"
+              aria-pressed="false"
+              title="When On, pasting directly from Word, Google Docs, or WordPad converts rich formatting automatically"
+            >
+              Rich Paste: Off
+            </button>
+            <button type="button" id="btn-clear" class="btn btn-ghost">Clear</button>
+          </div>
+        </div>
+
+        <div id="drop-zone" class="textarea-wrap">
+          <textarea
+            id="markdown-input"
+            class="editor-textarea input-textarea"
+            spellcheck="true"
+            placeholder="# Paste Markdown or raw {\rtf1...} here...&#10;&#10;Drag & drop any .md, .rtf, or .txt file directly into this box."
+            aria-label="Markdown or RTF input"
+          ></textarea>
+          <div id="drop-overlay" class="drop-overlay" aria-hidden="true">
+            <div class="drop-overlay-box">
+              <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="17 8 12 3 7 8"></polyline>
+                <line x1="12" y1="3" x2="12" y2="15"></line>
+              </svg>
+              <span>Drop <code>.md</code>, <code>.rtf</code>, or <code>.txt</code> file to load</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="pane-footer">
+          <span id="input-stats" class="stats-text">0 chars · 0 words · 0 lines</span>
+          <span id="loaded-filename" class="filename-badge" hidden></span>
+        </div>
+      </section>
+
+      <!-- Right Column: Skool Unicode Output -->
+      <section class="pane pane-output" aria-labelledby="output-heading">
+        <div class="pane-header">
+          <div class="pane-title-group">
+            <h2 id="output-heading">Skool Unicode Output</h2>
+            <span id="output-hint" class="pane-hint">Ready to paste into Skool</span>
+          </div>
+          <div class="pane-actions">
+            <button type="button" id="btn-copy" class="btn btn-primary">
+              <svg class="btn-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+              </svg>
+              <span id="copy-label">Copy</span>
+            </button>
+            <button type="button" id="btn-download" class="btn btn-secondary">Download <code>.txt</code></button>
+          </div>
+        </div>
+
+        <div class="textarea-wrap">
+          <textarea
+            id="unicode-output"
+            class="editor-textarea output-textarea"
+            readonly
+            placeholder="Formatted Skool Unicode text will appear here..."
+            aria-label="Formatted Skool Unicode output"
+          ></textarea>
+        </div>
+
+        <div class="pane-footer">
+          <div class="footer-stats-group">
+            <span id="output-stats" class="stats-text">0 chars · 0 lines</span>
+            <span id="fold-indicator" class="fold-badge" hidden></span>
+          </div>
+          <span id="mode-indicator" class="mode-badge">Enhanced Skool</span>
+        </div>
+      </section>
+    </main>
+
+    <section id="media-section" class="media-section" aria-labelledby="media-heading" hidden>
+      <div class="media-header">
+        <div class="media-title-group">
+          <h2 id="media-heading">Diagrams &amp; Images Ready for Skool</h2>
+          <span id="media-count" class="mode-badge">0 items</span>
+        </div>
+        <div class="media-controls">
+          <div class="mode-switch" role="group" aria-label="Diagram background">
+            <button
+              type="button"
+              id="diagram-theme-light"
+              class="mode-btn is-active"
+              aria-pressed="true"
+              title="Render Mermaid PNGs on a crisp white background for Skool"
+            >
+              Light (Skool)
+            </button>
+            <button
+              type="button"
+              id="diagram-theme-dark"
+              class="mode-btn"
+              aria-pressed="false"
+              title="Render Mermaid PNGs on a dark slate background"
+            >
+              Dark
+            </button>
+          </div>
+          <button type="button" id="btn-open-folder" class="btn btn-secondary" hidden>Open Export Folder</button>
+          <button type="button" id="btn-copy-folder-path" class="btn btn-secondary" hidden>Copy Folder Path</button>
+          <button type="button" id="btn-download-all" class="btn btn-primary">Download All</button>
+        </div>
+      </div>
+
+      <div id="media-export-status" class="media-export-bar" role="status"></div>
+      <div id="media-grid" class="media-grid"></div>
+    </section>
+
+    <section class="cheatsheet-section" aria-labelledby="cheatsheet-heading">
+      <div class="cheatsheet-header">
+        <div>
+          <h2 id="cheatsheet-heading">Supported Formatting</h2>
+          <p class="cheatsheet-subtitle">Baseline <code>skoo.li</code> Unicode rules plus optional Enhanced Skool transforms.</p>
+        </div>
+      </div>
+
+      <div class="tip-callout" role="note">
+        <strong>Accessibility &amp; Search Tip:</strong> Unicode mathematical symbols render cleanly across Skool desktop and mobile, though screen readers and Skool's internal search treat them differently from plain ASCII. Keep body paragraphs in plain ASCII and apply styling selectively to headings and key emphasis.
+      </div>
+
+      <div class="table-wrap">
+        <table class="cheatsheet-table">
+          <thead>
+            <tr>
+              <th>Mode</th>
+              <th>Markdown Syntax</th>
+              <th>Output Style</th>
+              <th>Rendered Example</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="badge badge-baseline">Baseline skoo.li</span></td>
+              <td><code># Heading 1</code></td>
+              <td>H1 Sans-Serif Bold (UPPERCASE)</td>
+              <td class="unicode-sample">𝗛𝗘𝗔𝗗𝗜𝗡𝗚 𝟭</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-baseline">Baseline skoo.li</span></td>
+              <td><code>## Heading 2</code></td>
+              <td>H2 Bold Serif (case preserved)</td>
+              <td class="unicode-sample">𝐇𝐞𝐚𝐝𝐢𝐧𝐠 𝟐</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-baseline">Baseline skoo.li</span></td>
+              <td><code>### Heading 3</code></td>
+              <td>H3 Sans-Serif Italic (plain digits)</td>
+              <td class="unicode-sample">𝘏𝘦𝘢𝘥𝘪𝘯𝘨 3</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-baseline">Baseline skoo.li</span></td>
+              <td><code>**bold**</code> / <code>__bold__</code></td>
+              <td>Bold Serif</td>
+              <td class="unicode-sample">𝐛𝐨𝐥𝐝</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-baseline">Baseline skoo.li</span></td>
+              <td><code>*italic*</code> / <code>_italic_</code></td>
+              <td>Italic Serif (<code>h</code> → <code>ℎ</code>)</td>
+              <td class="unicode-sample">𝑖𝑡𝑎𝑙𝑖𝑐 ℎ𝑖𝑔ℎ</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-baseline">Baseline skoo.li</span></td>
+              <td><code>***bold italic***</code></td>
+              <td>Bold Italic Serif</td>
+              <td class="unicode-sample">𝒃𝒐𝒍𝒅 𝒊𝒕𝒂𝒍𝒊𝒄</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-baseline">Baseline skoo.li</span></td>
+              <td><code>---</code></td>
+              <td>30 × Box-Drawing Line (<code>U+2500</code>)</td>
+              <td class="unicode-sample">──────────────────────────────</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-enhanced">Enhanced Skool</span></td>
+              <td><code>#### Heading 4</code></td>
+              <td>H4 Sans-Serif Bold (case preserved)</td>
+              <td class="unicode-sample">𝗛𝗲𝗮𝗱𝗶𝗻𝗴 𝟰</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-enhanced">Enhanced Skool</span></td>
+              <td><code>- item</code> / <code>  - nested</code></td>
+              <td>Bullet &amp; Nested Bullet</td>
+              <td class="unicode-sample">• item<br>&nbsp;&nbsp;◦ nested</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-enhanced">Enhanced Skool</span></td>
+              <td><code>`inline code`</code></td>
+              <td>Mathematical Monospace</td>
+              <td class="unicode-sample">𝚒𝚗𝚕𝚒𝚗𝚎 𝚌𝚘𝚍𝚎</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-enhanced">Enhanced Skool</span></td>
+              <td><code>[Label](https://example.com)</code></td>
+              <td>Readable Label + Clickable URL</td>
+              <td class="unicode-sample">Label (https://example.com)</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-enhanced">Enhanced Skool</span></td>
+              <td><code>~~strikethrough~~</code></td>
+              <td>Combining Long Stroke (<code>U+0336</code>)</td>
+              <td class="unicode-sample">s̶t̶r̶i̶k̶e̶t̶h̶r̶o̶u̶g̶h̶</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-enhanced">Enhanced Skool</span></td>
+              <td><code>&gt; blockquote</code></td>
+              <td>Vertical Bar Prefix (<code>│</code>)</td>
+              <td class="unicode-sample">│ blockquote</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-enhanced">Enhanced Skool</span></td>
+              <td><code>https://ex.com/my_page</code></td>
+              <td>URL &amp; <code>snake_case</code> Underscores Preserved</td>
+              <td class="unicode-sample">https://ex.com/my_page</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-enhanced">Enhanced Skool</span></td>
+              <td><code>```mermaid ... ```</code></td>
+              <td>Rendered to 2× PNG + Skool Attachment Placeholder</td>
+              <td class="unicode-sample">[📷 Attach Diagram 1: post-mermaid-1.png]</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-enhanced">Enhanced Skool</span></td>
+              <td><code>![Alt](image.png)</code></td>
+              <td>Extracted to Export Folder + Attachment Placeholder</td>
+              <td class="unicode-sample">[📷 Attach Image 1 (Alt): post-image-1.png]</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-enhanced">RTF Input</span></td>
+              <td><code>.rtf</code> / <code>{\rtf1...}</code></td>
+              <td>Auto-detected bold, italic, underline, lists, links &amp; embedded images</td>
+              <td class="unicode-sample">𝐁𝐨𝐥𝐝, 𝑖𝑡𝑎𝑙𝑖𝑐, u̲n̲d̲e̲r̲l̲i̲n̲e̲</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-enhanced">Enhanced / RTF</span></td>
+              <td><code>&lt;u&gt;underline&lt;/u&gt;</code> / <code>\ul</code></td>
+              <td>Combining Low Line (<code>U+0332</code>)</td>
+              <td class="unicode-sample">u̲n̲d̲e̲r̲l̲i̲n̲e̲</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-fb">Facebook Mode</span></td>
+              <td><code>**bold**</code> / <code>[Label](url)</code> / <code>---</code> / <code>#Tag</code></td>
+              <td>Sans-Serif bold/italic, <code>Label — URL</code> preview, 18× <code>━</code>, plain <code>#Tags</code></td>
+              <td class="unicode-sample">𝗯𝗼𝗹𝗱 · Label — https://ex.com · ━━━━━━━━━━━━━━━━━━ · #AI</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    if (window.location.protocol === 'file:') {
+      var warn = document.getElementById('file-protocol-warning');
+      if (warn) warn.hidden = false;
+    }
+  </script>
+  <script src="./vendor/mermaid.min.js" defer></script>
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>

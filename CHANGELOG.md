@@ -1,0 +1,49 @@
+# Changelog
+
+All notable changes to **Skool & Social Post Formatter** (`social-post-formatter`) are documented in this file.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.2.0] - 2026-12-25
+
+### Added
+- **RTF Input Support (`src/rtf-parser.js`):** Auto-detects raw `{\rtf1...}` pasted text and `.rtf` files with support for headings (`\s1`–`\s4` / font-size inference), bold, italic, bold+italic, strikethrough, combining underline (`\ul` → `U+0332`), monospace code fonts, bullet/numbered lists, `HYPERLINK` fields, Windows-1252 smart quotes/dashes, UTF-16 surrogate-pair emojis, and embedded `\pict` PNG/JPEG image extraction.
+- **Optional Rich Paste Mode:** Toggle **Rich Paste** On in the Web UI to convert formatted clipboard content (`text/rtf` / `text/html`) directly from Word, Google Docs, or WordPad.
+- **Facebook Target Mode:** Added **Skool | Facebook** platform switch with:
+  - **Modern Sans** (default) and **Classic Serif** emphasis font styles (`toSansBoldItalic`).
+  - `Label — https://url` link formatting for clean Link Preview Cards.
+  - Automatic plain-ASCII protection for `#hashtags` and `@mentions` (toggleable via **Keep `#Tags` Plain**).
+  - Mobile-safe 18-character heavy divider (`━━━━━━━━━━━━━━━━━━`).
+  - Live `"See more"` fold hint badge (`getFacebookFoldInfo`).
+- **Underline Support:** Added `toUnderline` (`U+0332`) for HTML `<u>text</u>` and RTF `\ul` with an **Underline** toggle chip.
+- **CLI Flags:** Added `--target <skool|facebook>`, `--skool`, `--fb` / `--facebook`, `--sans`, and `--serif`.
+- **Samples & Tests:** Added `samples/sample-post.rtf` and `tests/rtf-and-facebook.test.js` (31/31 tests passing).
+- **Repository Setup:** Added `.gitignore`, `CHANGELOG.md`, and updated `README.md` and `package.json` for GitHub (`social-post-formatter`).
+
+### Changed
+- Renamed UI header from **Skool Markdown Formatter** to **Skool & Social Post Formatter**.
+- Updated `sanitizeBaseName` in `src/media.js` to strip `.rtf` extensions cleanly.
+- Updated `deploy.ps1` to deploy and smoke-check `src/rtf-parser.js`.
+- Updated the Antigravity skill (`skill/skool-formatter/SKILL.md`) with RTF and Facebook CLI examples.
+
+### Fixed
+- Fixed `[hidden]` CSS override on `.mode-switch` and `.fold-badge` so only the active platform's sub-switch is displayed.
+- Fixed `isRtfInput` regex word-boundary handling for `\rtf1`.
+
+## [1.1.0] - 2026-12-04
+
+### Added
+- **Mermaid-to-2×-PNG Rendering:** Offline vendored `vendor/mermaid.min.js` (v11) with `src/mermaid-browser.js` for client-side rendering (Light/Dark backgrounds, **Copy PNG**, **Download**, **Download All**, **Locate Image**).
+- **Media Extraction (`src/media.js`):** Extracts ```` ```mermaid ```` blocks, Markdown images, linked images, and HTML `<img>` tags in document order with `[📷 Attach ...]` placeholders.
+- **Local Export Server Endpoints (`src/serve.js`):** Added path-jailed `GET /api/capabilities`, `POST /api/export-media`, and `POST /api/open-folder` for saving upload-ready images to `exports/<doc-name>/`.
+- **CLI Headless Mermaid Export (`src/cli-media.js`):** Added `--media-dir`, `--no-media`, and `--diagram-theme <light|dark>` using local headless Chrome/Edge.
+- **Sample Files & Tests:** Added `samples/` (`sample-plain-post.md`, `sample-with-mermaid.md`, `sample-mermaid-and-images.md`, `sample-local-badge.svg`) and `tests/media.test.js`.
+- **Static Deployment:** Added `deploy.ps1` for static Caddy deployment behind Cloudflare Tunnel (`https://skool.bcardi.org`).
+
+## [1.0.0] - 2026-12-04
+
+### Added
+- Zero-dependency Markdown-to-Skool Unicode converter (`src/unicode-maps.js`, `src/converter.js`) with **Strict `skoo.li`** parity (H1–H3, bold, italic with `h` → `U+210E`, bold-italic, 30× `─` divider) and **Enhanced Skool** mode (H4, bullets, monospace inline/fenced code, links, strikethrough, blockquotes, URL/`snake_case`-safe underscores, YAML front-matter stripping).
+- Responsive Light/Dark Web UI (`index.html`, `src/styles.css`, `src/app.js`) with live conversion, drag-and-drop file loading, Copy/Clear/Download, live stats, and formatting cheat sheet.
+- Node.js CLI (`src/cli.js`) with UTF-8 Windows clipboard support via PowerShell `Set-Clipboard`.
+- Local static dev server (`src/serve.js`), unit/parity test suite (`tests/converter.test.js`), `README.md`, and Antigravity skill (`skill/skool-formatter/SKILL.md`).

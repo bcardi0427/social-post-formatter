@@ -1,0 +1,14 @@
+# Local generated exports & temp artifacts
+exports/
+*.log
+*.tmp
+
+# Dependencies (none required at runtime)
+node_modules/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
