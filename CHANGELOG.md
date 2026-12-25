@@ -4,6 +4,12 @@ All notable changes to **Skool & Social Post Formatter** (`social-post-formatter
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.1] - 2026-12-25
+
+### Added
+- **Dokploy Deployment Support:** Added `Dockerfile` (`caddy:2-alpine` static image), `Caddyfile`, `DOKPLOY.md`, and `.env.example` (no environment variables required for static hosting).
+- Updated `.gitignore` to ignore local `.env` / `.env.*` files while keeping `.env.example` tracked.
+
 ## [1.2.0] - 2026-12-25
 
 ### Added

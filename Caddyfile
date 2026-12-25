@@ -1,0 +1,18 @@
+:80 {
+	root * /srv
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+
+	@vendor path /vendor/*
+	header @vendor Cache-Control "public, max-age=604800"
+
+	@app path / /index.html /src/*
+	header @app Cache-Control "no-cache"
+
+	file_server
+}
