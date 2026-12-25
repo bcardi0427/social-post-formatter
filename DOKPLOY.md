@@ -18,6 +18,7 @@
 
 - **[`Caddyfile`](Caddyfile):** Serves `/srv` on port `80` with `zstd`/`gzip` compression, security headers, 7-day caching on `/vendor/*`, and `no-cache` on `index.html` and `/src/*`.
 - **[`Dockerfile`](Dockerfile):** Uses `caddy:2-alpine` and copies **only** the static browser assets (`index.html`, the 7 browser modules in `src/`, and `vendor/mermaid.min.js`) — no Node.js, CLI scripts, tests, or samples.
+- **[`docker-compose.yml`](docker-compose.yml):** Included so Dokploy works whether you create an **Application** (`Dockerfile` build) or a **Compose** service (uses `expose: ["80"]` for Traefik without host port conflicts).
 
 ### Deploy in Dokploy
 
