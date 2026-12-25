@@ -4,7 +4,7 @@ A fast, zero-dependency **Markdown & RTF to Skool / Facebook Unicode Formatter**
 
 Converts Markdown or Rich Text Format (`.rtf` / Word / Google Docs) into Mathematical Alphanumeric Unicode symbols and box-drawing dividers that render cleanly in **Skool.com** and **Facebook** posts and comments.
 
-- **Live Web App:** https://skool.bcardi.org
+- **Live Web App:** https://socialpostformatter.app
 - **Repository:** https://github.com/bcardi0427/social-post-formatter
 - **Changelog:** [CHANGELOG.md](CHANGELOG.md)
 
