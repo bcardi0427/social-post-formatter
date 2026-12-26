@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Skool &amp; Social Post Formatter — Markdown &amp; RTF Unicode Converter</title>
-  <meta name="description" content="Convert Markdown or RTF into Skool- and Facebook-ready Unicode headings, bold, italic, underline, bullets, inline code, links, and dividers—100% local and client-side.">
+  <title>Skool &amp; Social Post Formatter — Multi-Platform Markdown, RTF &amp; DOCX Unicode Converter</title>
+  <meta name="description" content="Convert Markdown, RTF, Word .docx, HTML, or Mermaid into copy-paste Unicode for Skool, Facebook, LinkedIn, X, TikTok, Instagram, and Threads—with table cards, Obsidian wikilink cleanup, and auto-thread splitting, 100% local and client-side.">
   <link rel="canonical" href="https://socialpostformatter.app/">
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
   <script>
@@ -31,76 +31,13 @@
     </div>
 
     <header class="site-header">
-      <div class="header-brand">
-        <div class="brand-mark" aria-hidden="true">S</div>
-        <div class="brand-text">
-          <h1>Skool &amp; Social Post Formatter</h1>
-          <p class="brand-subtitle">Convert Markdown or RTF into copy-paste Unicode for Skool &amp; Facebook</p>
-        </div>
-      </div>
-
-      <div class="header-controls">
-        <div class="mode-switch target-switch" role="group" aria-label="Target platform">
-          <button
-            type="button"
-            id="target-skool"
-            class="mode-btn is-active"
-            aria-pressed="true"
-            title="Format for Skool.com posts and comments"
-          >
-            Skool
-          </button>
-          <button
-            type="button"
-            id="target-facebook"
-            class="mode-btn mode-btn-fb"
-            aria-pressed="false"
-            title="Format for Facebook (Sans-Serif default, Label — URL previews, #hashtag safe, 18× ━ mobile divider)"
-          >
-            Facebook
-          </button>
-        </div>
-
-        <div id="skool-mode-switch" class="mode-switch" role="group" aria-label="Skool formatting mode">
-          <button
-            type="button"
-            id="mode-enhanced"
-            class="mode-btn is-active"
-            aria-pressed="true"
-            title="Full Skool enhancements: bullets, inline code, links, strikethrough, blockquotes, H4, URL-safe underscores, YAML stripping"
-          >
-            Enhanced Skool
-          </button>
-          <button
-            type="button"
-            id="mode-strict"
-            class="mode-btn"
-            aria-pressed="false"
-            title="Exact parity with skoo.li/tools/skool-formatter (H1-H3, bold, italic, bold-italic, dividers only)"
-          >
-            Strict <code>skoo.li</code>
-          </button>
-        </div>
-
-        <div id="fb-font-switch" class="mode-switch" role="group" aria-label="Facebook emphasis font style" hidden>
-          <button
-            type="button"
-            id="fb-font-sans"
-            class="mode-btn mode-btn-fb is-active"
-            aria-pressed="true"
-            title="Clean Sans-Serif Unicode bold and italic (recommended for mobile Facebook feeds)"
-          >
-            Modern Sans
-          </button>
-          <button
-            type="button"
-            id="fb-font-serif"
-            class="mode-btn mode-btn-fb"
-            aria-pressed="false"
-            title="Classic Serif Unicode bold and italic"
-          >
-            Classic Serif
-          </button>
+      <div class="header-top">
+        <div class="header-brand">
+          <div class="brand-mark" aria-hidden="true">S</div>
+          <div class="brand-text">
+            <h1>Skool &amp; Social Post Formatter</h1>
+            <p class="brand-subtitle">Convert Markdown, RTF, DOCX, HTML &amp; Mermaid into copy-paste Unicode across 7 platforms</p>
+          </div>
         </div>
 
         <button
@@ -120,6 +57,206 @@
           <span id="theme-label">Dark</span>
         </button>
       </div>
+
+      <div class="header-toolbar">
+        <div id="platform-bar" class="mode-switch platform-bar" role="group" aria-label="Target platform">
+          <button
+            type="button"
+            id="target-skool"
+            data-target="skool"
+            class="mode-btn is-active"
+            aria-pressed="true"
+            title="Format for Skool.com posts and comments"
+          >
+            Skool
+          </button>
+          <button
+            type="button"
+            id="target-facebook"
+            data-target="facebook"
+            class="mode-btn"
+            aria-pressed="false"
+            title="Format for Facebook (Sans-Serif default, Label — URL previews, #hashtag safe, 18× ━ divider)"
+          >
+            Facebook
+          </button>
+          <button
+            type="button"
+            id="target-linkedin"
+            data-target="linkedin"
+            class="mode-btn"
+            aria-pressed="false"
+            title="Format for LinkedIn (3,000-char limit, ~210-char / 3-line fold check, #hashtag safe)"
+          >
+            LinkedIn
+          </button>
+          <button
+            type="button"
+            id="target-x"
+            data-target="x"
+            class="mode-btn"
+            aria-pressed="false"
+            title="Format for X / Twitter (280 weighted chars or 25K Premium, 23-char t.co URLs, $CASHTAG safe, Auto-Thread)"
+          >
+            X
+          </button>
+          <button
+            type="button"
+            id="target-tiktok"
+            data-target="tiktok"
+            class="mode-btn"
+            aria-pressed="false"
+            title="Format for TikTok captions (2,200-char limit, ~100-char fold check, Link in Bio option)"
+          >
+            TikTok
+          </button>
+          <button
+            type="button"
+            id="target-instagram"
+            data-target="instagram"
+            class="mode-btn"
+            aria-pressed="false"
+            title="Format for Instagram captions (2,200-char limit, 30 #hashtag limit, ~125-char fold check, Link in Bio option)"
+          >
+            Instagram
+          </button>
+          <button
+            type="button"
+            id="target-threads"
+            data-target="threads"
+            class="mode-btn"
+            aria-pressed="false"
+            title="Format for Threads (500-char limit, #hashtag safe, Auto-Thread splitter)"
+          >
+            Threads
+          </button>
+        </div>
+
+        <div class="platform-subcontrols">
+          <div id="skool-mode-switch" class="mode-switch sub-switch" role="group" aria-label="Skool formatting mode">
+            <button
+              type="button"
+              id="mode-enhanced"
+              class="mode-btn is-active"
+              aria-pressed="true"
+              title="Full Skool enhancements: bullets, inline code, links, tables, wikilinks, strikethrough, blockquotes, H4, URL-safe underscores, YAML stripping"
+            >
+              Enhanced Skool
+            </button>
+            <button
+              type="button"
+              id="mode-strict"
+              class="mode-btn"
+              aria-pressed="false"
+              title="Exact parity with skoo.li/tools/skool-formatter (H1-H3, bold, italic, bold-italic, dividers only)"
+            >
+              Strict <code>skoo.li</code>
+            </button>
+          </div>
+
+          <div id="social-font-switch" class="mode-switch sub-switch" role="group" aria-label="Emphasis font style" hidden>
+            <button
+              type="button"
+              id="social-font-sans"
+              data-font="sans"
+              class="mode-btn is-active"
+              aria-pressed="true"
+              title="Clean Sans-Serif Unicode bold and italic (recommended for mobile feeds)"
+            >
+              Modern Sans
+            </button>
+            <button
+              type="button"
+              id="social-font-serif"
+              data-font="serif"
+              class="mode-btn"
+              aria-pressed="false"
+              title="Classic Serif Unicode bold and italic"
+            >
+              Classic Serif
+            </button>
+          </div>
+
+          <div id="thread-mode-switch" class="mode-switch sub-switch" role="group" aria-label="Post or thread output mode" hidden>
+            <button
+              type="button"
+              id="thread-single"
+              data-thread="single"
+              class="mode-btn is-active"
+              aria-pressed="true"
+              title="Keep output as a single post"
+            >
+              Single Post
+            </button>
+            <button
+              type="button"
+              id="thread-auto"
+              data-thread="auto"
+              class="mode-btn"
+              aria-pressed="false"
+              title="Split long posts cleanly into numbered thread cards (1/N)"
+            >
+              Auto-Thread
+            </button>
+          </div>
+
+          <div id="x-tier-switch" class="mode-switch sub-switch" role="group" aria-label="X character tier" hidden>
+            <button
+              type="button"
+              id="x-tier-free"
+              data-tier="free"
+              class="mode-btn is-active"
+              aria-pressed="true"
+              title="Standard X 280 weighted-character limit"
+            >
+              280 Free
+            </button>
+            <button
+              type="button"
+              id="x-tier-premium"
+              data-tier="premium"
+              class="mode-btn"
+              aria-pressed="false"
+              title="X Premium 25,000 weighted-character limit"
+            >
+              25K Premium
+            </button>
+          </div>
+
+          <div id="link-style-switch" class="mode-switch sub-switch" role="group" aria-label="Caption link style" hidden>
+            <button
+              type="button"
+              id="link-style-dash"
+              data-link-style="dash"
+              class="mode-btn is-active"
+              aria-pressed="true"
+              title="Keep readable URL in caption: Label — https://..."
+            >
+              Keep URL
+            </button>
+            <button
+              type="button"
+              id="link-style-bio"
+              data-link-style="bio"
+              class="mode-btn"
+              aria-pressed="false"
+              title="Replace non-clickable caption URLs with Label (link in bio)"
+            >
+              Link in Bio
+            </button>
+            <button
+              type="button"
+              id="link-style-strip"
+              data-link-style="strip"
+              class="mode-btn"
+              aria-pressed="false"
+              title="Keep link label text only and strip the URL"
+            >
+              Strip URL
+            </button>
+          </div>
+        </div>
+      </div>
     </header>
 
     <section class="toggles-bar" aria-label="Enhancement options">
@@ -136,7 +273,7 @@
           <input type="checkbox" data-option="inlineCode" checked>
           <span>Inline Code</span>
         </label>
-        <label class="toggle-chip" title="Convert [Label](https://url) to Label (https://url)">
+        <label class="toggle-chip" title="Convert [Label](https://url) into platform-appropriate readable links">
           <input type="checkbox" data-option="links" checked>
           <span>Links</span>
         </label>
@@ -144,13 +281,25 @@
           <input type="checkbox" data-option="strikethrough" checked>
           <span>Strikethrough</span>
         </label>
-        <label class="toggle-chip" title="Convert RTF \\ul and HTML <u>text</u> using Unicode combining underline">
+        <label class="toggle-chip" title="Convert RTF \ul, DOCX underline, and HTML <u>text</u> using Unicode combining underline">
           <input type="checkbox" data-option="underline" checked>
           <span>Underline</span>
         </label>
-        <label class="toggle-chip" title="Keep #hashtags and @mentions as plain ASCII so Facebook keeps them clickable">
+        <label class="toggle-chip" title="Convert Markdown and Word tables into mobile-friendly bulleted cards">
+          <input type="checkbox" data-option="tables" checked>
+          <span>Convert Tables</span>
+        </label>
+        <label class="toggle-chip" title="Convert Obsidian [[Page|Label]] wikilinks, ![[image.png]] embeds, and ==highlights==">
+          <input type="checkbox" data-option="obsidianCleanup" checked>
+          <span>Clean <code>[[Wikilinks]]</code></span>
+        </label>
+        <label class="toggle-chip" title="Keep #hashtags and @mentions as plain ASCII so social feeds keep them clickable">
           <input type="checkbox" data-option="protectSocialTags">
           <span>Keep <code>#Tags</code> Plain</span>
+        </label>
+        <label class="toggle-chip" title="Keep $AAPL and $BTC cashtags as plain ASCII so X keeps them clickable">
+          <input type="checkbox" data-option="protectCashtags">
+          <span>Keep <code>$Cashtags</code> Plain</span>
         </label>
         <label class="toggle-chip" title="Convert > quotes to Unicode vertical bar │ prefix">
           <input type="checkbox" data-option="blockquotes" checked>
@@ -168,7 +317,7 @@
           <input type="checkbox" data-option="stripFrontMatter" checked>
           <span>Strip YAML Front Matter</span>
         </label>
-        <label class="toggle-chip" title="Render Mermaid diagrams to PNG and extract Markdown/HTML images for Skool upload">
+        <label class="toggle-chip" title="Render Mermaid diagrams to PNG and extract Markdown, HTML, RTF, and DOCX images">
           <input type="checkbox" data-option="extractMedia" checked>
           <span>Extract Mermaid &amp; Images</span>
         </label>
@@ -176,17 +325,23 @@
     </section>
 
     <main class="editor-grid">
-      <!-- Left Column: Markdown Input -->
+      <!-- Left Column: Multi-Format Document Input -->
       <section class="pane pane-input" aria-labelledby="input-heading">
         <div class="pane-header">
           <div class="pane-title-group">
-            <h2 id="input-heading">Markdown / RTF Input</h2>
+            <h2 id="input-heading">Document Input</h2>
             <span id="input-format-badge" class="format-badge" title="Auto-detected input format">MD</span>
-            <span class="pane-hint">Type, paste, or drop a <code>.md</code> or <code>.rtf</code> file</span>
+            <span class="pane-hint">Paste text or drop <code>.md</code>, <code>.rtf</code>, <code>.docx</code>, <code>.html</code>, or <code>.mmd</code></span>
           </div>
           <div class="pane-actions">
-            <input type="file" id="file-input" accept=".md,.markdown,.rtf,.txt,image/*" multiple hidden>
-            <button type="button" id="btn-load-file" class="btn btn-secondary">Load <code>.md</code> / <code>.rtf</code></button>
+            <input
+              type="file"
+              id="file-input"
+              accept=".md,.markdown,.rtf,.docx,.html,.htm,.mmd,.mermaid,.txt,image/*"
+              multiple
+              hidden
+            >
+            <button type="button" id="btn-load-file" class="btn btn-secondary">Load File</button>
             <button type="button" id="btn-sample" class="btn btn-secondary">MD Sample</button>
             <button type="button" id="btn-rtf-sample" class="btn btn-secondary">RTF Sample</button>
             <button type="button" id="btn-mermaid-sample" class="btn btn-secondary">Mermaid Sample</button>
@@ -208,8 +363,8 @@
             id="markdown-input"
             class="editor-textarea input-textarea"
             spellcheck="true"
-            placeholder="# Paste Markdown or raw {\rtf1...} here...&#10;&#10;Drag & drop any .md, .rtf, or .txt file directly into this box."
-            aria-label="Markdown or RTF input"
+            placeholder="# Paste Markdown, raw {\rtf1...}, HTML, or Mermaid here...&#10;&#10;Drag & drop any .md, .rtf, .docx, .html, .mmd, or .txt file directly into this box."
+            aria-label="Document input"
           ></textarea>
           <div id="drop-overlay" class="drop-overlay" aria-hidden="true">
             <div class="drop-overlay-box">
@@ -218,7 +373,7 @@
                 <polyline points="17 8 12 3 7 8"></polyline>
                 <line x1="12" y1="3" x2="12" y2="15"></line>
               </svg>
-              <span>Drop <code>.md</code>, <code>.rtf</code>, or <code>.txt</code> file to load</span>
+              <span>Drop <code>.md</code>, <code>.rtf</code>, <code>.docx</code>, <code>.html</code>, <code>.mmd</code>, or image files to load</span>
             </div>
           </div>
         </div>
@@ -229,7 +384,7 @@
         </div>
       </section>
 
-      <!-- Right Column: Skool Unicode Output -->
+      <!-- Right Column: Platform Unicode Output / Auto-Thread Cards -->
       <section class="pane pane-output" aria-labelledby="output-heading">
         <div class="pane-header">
           <div class="pane-title-group">
@@ -248,20 +403,23 @@
           </div>
         </div>
 
-        <div class="textarea-wrap">
+        <div id="single-output-wrap" class="textarea-wrap">
           <textarea
             id="unicode-output"
             class="editor-textarea output-textarea"
             readonly
-            placeholder="Formatted Skool Unicode text will appear here..."
-            aria-label="Formatted Skool Unicode output"
+            placeholder="Formatted Unicode text will appear here..."
+            aria-label="Formatted Unicode output"
           ></textarea>
         </div>
+
+        <div id="thread-cards-wrap" class="thread-cards-wrap" aria-live="polite" hidden></div>
 
         <div class="pane-footer">
           <div class="footer-stats-group">
             <span id="output-stats" class="stats-text">0 chars · 0 lines</span>
             <span id="fold-indicator" class="fold-badge" hidden></span>
+            <span id="hashtag-indicator" class="hashtag-badge" hidden></span>
           </div>
           <span id="mode-indicator" class="mode-badge">Enhanced Skool</span>
         </div>
@@ -281,9 +439,9 @@
               id="diagram-theme-light"
               class="mode-btn is-active"
               aria-pressed="true"
-              title="Render Mermaid PNGs on a crisp white background for Skool"
+              title="Render Mermaid PNGs on a crisp white background"
             >
-              Light (Skool)
+              Light
             </button>
             <button
               type="button"
@@ -308,22 +466,22 @@
     <section class="cheatsheet-section" aria-labelledby="cheatsheet-heading">
       <div class="cheatsheet-header">
         <div>
-          <h2 id="cheatsheet-heading">Supported Formatting</h2>
-          <p class="cheatsheet-subtitle">Baseline <code>skoo.li</code> Unicode rules plus optional Enhanced Skool transforms.</p>
+          <h2 id="cheatsheet-heading">Supported Formatting &amp; Platform Rules</h2>
+          <p class="cheatsheet-subtitle">Baseline <code>skoo.li</code> parity, Enhanced Unicode transforms, multi-format document loaders, and 7 platform profiles.</p>
         </div>
       </div>
 
       <div class="tip-callout" role="note">
-        <strong>Accessibility &amp; Search Tip:</strong> Unicode mathematical symbols render cleanly across Skool desktop and mobile, though screen readers and Skool's internal search treat them differently from plain ASCII. Keep body paragraphs in plain ASCII and apply styling selectively to headings and key emphasis.
+        <strong>Accessibility &amp; Search Tip:</strong> Unicode mathematical symbols render cleanly across Skool and social apps on desktop and mobile, though screen readers and platform search index them differently from plain ASCII. Keep body paragraphs in plain ASCII and apply styling selectively to headings and key emphasis.
       </div>
 
       <div class="table-wrap">
         <table class="cheatsheet-table">
           <thead>
             <tr>
-              <th>Mode</th>
-              <th>Markdown Syntax</th>
-              <th>Output Style</th>
+              <th>Mode / Feature</th>
+              <th>Input Syntax / File</th>
+              <th>Output Style &amp; Behavior</th>
               <th>Rendered Example</th>
             </tr>
           </thead>
@@ -337,8 +495,8 @@
             <tr>
               <td><span class="badge badge-baseline">Baseline skoo.li</span></td>
               <td><code>## Heading 2</code></td>
-              <td>H2 Bold Serif (case preserved)</td>
-              <td class="unicode-sample">𝐇𝐞𝐚𝐝𝐢𝐧𝐠 𝟐</td>
+              <td>H2 Bold Serif on Skool / Bold Sans on Social</td>
+              <td class="unicode-sample">𝐇𝐞𝐚𝐝𝐢𝐧𝐠 𝟐 · 𝗛𝗲𝗮𝗱𝗶𝗻𝗴 𝟮</td>
             </tr>
             <tr>
               <td><span class="badge badge-baseline">Baseline skoo.li</span></td>
@@ -348,99 +506,75 @@
             </tr>
             <tr>
               <td><span class="badge badge-baseline">Baseline skoo.li</span></td>
-              <td><code>**bold**</code> / <code>__bold__</code></td>
-              <td>Bold Serif</td>
-              <td class="unicode-sample">𝐛𝐨𝐥𝐝</td>
-            </tr>
-            <tr>
-              <td><span class="badge badge-baseline">Baseline skoo.li</span></td>
-              <td><code>*italic*</code> / <code>_italic_</code></td>
-              <td>Italic Serif (<code>h</code> → <code>ℎ</code>)</td>
-              <td class="unicode-sample">𝑖𝑡𝑎𝑙𝑖𝑐 ℎ𝑖𝑔ℎ</td>
-            </tr>
-            <tr>
-              <td><span class="badge badge-baseline">Baseline skoo.li</span></td>
-              <td><code>***bold italic***</code></td>
-              <td>Bold Italic Serif</td>
-              <td class="unicode-sample">𝒃𝒐𝒍𝒅 𝒊𝒕𝒂𝒍𝒊𝒄</td>
+              <td><code>**bold**</code> / <code>*italic*</code> / <code>***both***</code></td>
+              <td>Serif (Skool default) or Modern Sans (Social default)</td>
+              <td class="unicode-sample">𝐛𝐨𝐥𝐝 · 𝑖𝑡𝑎𝑙𝑖𝑐 · 𝒃𝒐𝒍𝒅 𝒊𝒕𝒂𝒍𝒊𝒄</td>
             </tr>
             <tr>
               <td><span class="badge badge-baseline">Baseline skoo.li</span></td>
               <td><code>---</code></td>
-              <td>30 × Box-Drawing Line (<code>U+2500</code>)</td>
-              <td class="unicode-sample">──────────────────────────────</td>
+              <td>30× <code>─</code> on Skool · mobile-safe 18× <code>━</code> on Social</td>
+              <td class="unicode-sample">──────────────────</td>
             </tr>
             <tr>
-              <td><span class="badge badge-enhanced">Enhanced Skool</span></td>
+              <td><span class="badge badge-enhanced">Enhanced</span></td>
               <td><code>#### Heading 4</code></td>
               <td>H4 Sans-Serif Bold (case preserved)</td>
               <td class="unicode-sample">𝗛𝗲𝗮𝗱𝗶𝗻𝗴 𝟰</td>
             </tr>
             <tr>
-              <td><span class="badge badge-enhanced">Enhanced Skool</span></td>
+              <td><span class="badge badge-enhanced">Enhanced</span></td>
               <td><code>- item</code> / <code>  - nested</code></td>
               <td>Bullet &amp; Nested Bullet</td>
               <td class="unicode-sample">• item<br>&nbsp;&nbsp;◦ nested</td>
             </tr>
             <tr>
-              <td><span class="badge badge-enhanced">Enhanced Skool</span></td>
+              <td><span class="badge badge-enhanced">Enhanced</span></td>
               <td><code>`inline code`</code></td>
               <td>Mathematical Monospace</td>
               <td class="unicode-sample">𝚒𝚗𝚕𝚒𝚗𝚎 𝚌𝚘𝚍𝚎</td>
             </tr>
             <tr>
-              <td><span class="badge badge-enhanced">Enhanced Skool</span></td>
+              <td><span class="badge badge-enhanced">Enhanced</span></td>
               <td><code>[Label](https://example.com)</code></td>
-              <td>Readable Label + Clickable URL</td>
+              <td><code>Label (url)</code> on Skool · <code>Label — url</code> or <code>(link in bio)</code> on Social</td>
               <td class="unicode-sample">Label (https://example.com)</td>
             </tr>
             <tr>
-              <td><span class="badge badge-enhanced">Enhanced Skool</span></td>
-              <td><code>~~strikethrough~~</code></td>
-              <td>Combining Long Stroke (<code>U+0336</code>)</td>
-              <td class="unicode-sample">s̶t̶r̶i̶k̶e̶t̶h̶r̶o̶u̶g̶h̶</td>
+              <td><span class="badge badge-enhanced">Enhanced</span></td>
+              <td><code>~~strike~~</code> · <code>&lt;u&gt;under&lt;/u&gt;</code> · <code>&gt; quote</code></td>
+              <td>Combining Stroke (<code>U+0336</code>), Low Line (<code>U+0332</code>), Bar (<code>│</code>)</td>
+              <td class="unicode-sample">s̶t̶r̶i̶k̶e̶ · u̲n̲d̲e̲r̲ · │ quote</td>
             </tr>
             <tr>
-              <td><span class="badge badge-enhanced">Enhanced Skool</span></td>
-              <td><code>&gt; blockquote</code></td>
-              <td>Vertical Bar Prefix (<code>│</code>)</td>
-              <td class="unicode-sample">│ blockquote</td>
+              <td><span class="badge badge-enhanced">Tables → Cards</span></td>
+              <td><code>| Platform | Cap |</code><br><code>|---|---|</code></td>
+              <td>Mobile-friendly bulleted row cards using column headers as labels</td>
+              <td class="unicode-sample">• 𝗟𝗶𝗻𝗸𝗲𝗱𝗜𝗻<br>&nbsp;&nbsp;◦ Cap: 3,000</td>
             </tr>
             <tr>
-              <td><span class="badge badge-enhanced">Enhanced Skool</span></td>
-              <td><code>https://ex.com/my_page</code></td>
-              <td>URL &amp; <code>snake_case</code> Underscores Preserved</td>
-              <td class="unicode-sample">https://ex.com/my_page</td>
+              <td><span class="badge badge-enhanced">Obsidian Cleanup</span></td>
+              <td><code>[[Page|Label]]</code> · <code>![[img.png]]</code> · <code>==mark==</code></td>
+              <td>Unwraps wikilinks &amp; highlights; routes <code>![[...]]</code> embeds to image panel</td>
+              <td class="unicode-sample">Label · [📷 Attach Image 1] · mark</td>
             </tr>
             <tr>
-              <td><span class="badge badge-enhanced">Enhanced Skool</span></td>
-              <td><code>```mermaid ... ```</code></td>
-              <td>Rendered to 2× PNG + Skool Attachment Placeholder</td>
-              <td class="unicode-sample">[📷 Attach Diagram 1: post-mermaid-1.png]</td>
+              <td><span class="badge badge-input">Multi-Format Input</span></td>
+              <td><code>.docx</code> · <code>.rtf</code> · <code>.html</code> · <code>.mmd</code> · <code>.md</code></td>
+              <td>Client-side Word <code>.docx</code> unzip (styles, tables, embedded images), RTF, HTML &amp; 2× Mermaid PNGs</td>
+              <td class="unicode-sample">DOCX → MD · [📷 Attach Diagram 1]</td>
             </tr>
             <tr>
-              <td><span class="badge badge-enhanced">Enhanced Skool</span></td>
-              <td><code>![Alt](image.png)</code></td>
-              <td>Extracted to Export Folder + Attachment Placeholder</td>
-              <td class="unicode-sample">[📷 Attach Image 1 (Alt): post-image-1.png]</td>
+              <td><span class="badge badge-social">7 Platforms</span></td>
+              <td>Skool · Facebook · LinkedIn · X · TikTok · Instagram · Threads</td>
+              <td>Live char &amp; weighted <code>t.co</code> meters, <em>&ldquo;see more&rdquo;</em> fold check, <code>#tag</code> / <code>$CASH</code> protection &amp; <code>30 #tags</code> cap</td>
+              <td class="unicode-sample">214 / 280 · Fits above &ldquo;see more&rdquo; · #AI $AAPL</td>
             </tr>
             <tr>
-              <td><span class="badge badge-enhanced">RTF Input</span></td>
-              <td><code>.rtf</code> / <code>{\rtf1...}</code></td>
-              <td>Auto-detected bold, italic, underline, lists, links &amp; embedded images</td>
-              <td class="unicode-sample">𝐁𝐨𝐥𝐝, 𝑖𝑡𝑎𝑙𝑖𝑐, u̲n̲d̲e̲r̲l̲i̲n̲e̲</td>
-            </tr>
-            <tr>
-              <td><span class="badge badge-enhanced">Enhanced / RTF</span></td>
-              <td><code>&lt;u&gt;underline&lt;/u&gt;</code> / <code>\ul</code></td>
-              <td>Combining Low Line (<code>U+0332</code>)</td>
-              <td class="unicode-sample">u̲n̲d̲e̲r̲l̲i̲n̲e̲</td>
-            </tr>
-            <tr>
-              <td><span class="badge badge-fb">Facebook Mode</span></td>
-              <td><code>**bold**</code> / <code>[Label](url)</code> / <code>---</code> / <code>#Tag</code></td>
-              <td>Sans-Serif bold/italic, <code>Label — URL</code> preview, 18× <code>━</code>, plain <code>#Tags</code></td>
-              <td class="unicode-sample">𝗯𝗼𝗹𝗱 · Label — https://ex.com · ━━━━━━━━━━━━━━━━━━ · #AI</td>
+              <td><span class="badge badge-social">Auto-Thread Cards</span></td>
+              <td>X (<code>280</code> / <code>25K</code>) &amp; Threads (<code>500</code>)</td>
+              <td>Paragraph- &amp; sentence-aware thread splitter with <code>1/N</code> counters and per-card one-click Copy</td>
+              <td class="unicode-sample">Post 1 of 3 · 242 / 280 · 1/3</td>
             </tr>
           </tbody>
         </table>

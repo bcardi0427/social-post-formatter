@@ -1,15 +1,28 @@
 import {
   DEFAULT_OPTIONS,
+  PLATFORM_ORDER,
+  PLATFORM_PROFILES,
   STRICT_OPTIONS,
   convertMarkdownToSkool,
   extractMedia,
-  getFacebookFoldInfo,
+  getPlatformDiagnostics,
+  getPlatformProfile,
   getStats,
   htmlToMarkdown,
   isRtfInput,
   parseRtfToMarkdown,
   sanitizeBaseName,
+  splitIntoThread,
 } from './converter.js';
+import {
+  isDocxBuffer,
+  isDocxFilename,
+  parseDocxToMarkdown,
+} from './docx-parser.js';
+import {
+  isHtmlInput,
+  isMermaidInput,
+} from './rtf-parser.js';
 import {
   blobToBase64,
   copyPngBlobToClipboard,
@@ -42,31 +55,31 @@ const SAMPLE_INLINE_BADGE =
   encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="80" viewBox="0 0 320 80">' +
       '<rect width="320" height="80" rx="12" fill="#4f46e5"/>' +
-      '<text x="160" y="46" text-anchor="middle" fill="#ffffff" font-family="Arial, sans-serif" font-size="22" font-weight="bold">Skool Media Ready</text>' +
+      '<text x="160" y="46" text-anchor="middle" fill="#ffffff" font-family="Arial, sans-serif" font-size="22" font-weight="bold">Social Media Ready</text>' +
       '</svg>'
   );
 
-const MERMAID_SAMPLE_MARKDOWN = `# Automating Skool Posts from Markdown
+const MERMAID_SAMPLE_MARKDOWN = `# Automating Social Posts from Markdown
 
-When a post includes **Mermaid diagrams** or **images**, \`skool-formatter\` renders them into crisp PNG files ready to upload into Skool.
+When a post includes **Mermaid diagrams** or **images**, \`skool-formatter\` renders them into crisp PNG files ready to upload across all 7 platforms.
 
 ## Publishing Workflow
 
 \`\`\`mermaid
 flowchart LR
-  A[Markdown File] --> B[Skool Unicode Text]
+  A[Markdown / DOCX] --> B[Platform Unicode Text]
   A --> C[Mermaid to 2x PNG]
-  B --> D[Paste into Skool Post]
+  B --> D[Paste into Feed]
   C --> D
 \`\`\`
 
 ## Included Visual Badge
 
-![Skool Ready Badge](${SAMPLE_INLINE_BADGE})
+![Social Ready Badge](${SAMPLE_INLINE_BADGE})
 
 ---
 
-Paste the formatted text above and attach the generated PNGs directly inside Skool.`;
+Paste the formatted text above and attach the generated PNGs directly to your post.`;
 
 const RTF_SAMPLE = `{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0 Arial;}{\\f1 Consolas;}}
 \\pard\\fs36\\b Weekly Social Update\\b0\\fs24\\par
@@ -74,12 +87,12 @@ const RTF_SAMPLE = `{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0 Arial;}{\\f1 Consolas;}}
 Here\\rquote s a quick sample written in \\b RTF\\b0  with \\i italic\\i0 , \\ul underline\\ulnone , \\strike strikethrough\\strike0 , and \\f1 inline_code\\f0 .\\par
 \\par
 \\pard\\fs30\\b Highlights\\b0\\fs24\\par
-\\bullet  Works seamlessly in both Skool and Facebook #Community\\par
-\\bullet  Check the guide at {\\field{\\*\\fldinst{HYPERLINK "https://skool.bcardi.org"}}{\\fldrslt{Skool & Social Formatter}}}\\par
+\\bullet  Works seamlessly across Skool, Facebook, LinkedIn, X, TikTok, Instagram & Threads #Community\\par
+\\bullet  Check the guide at {\\field{\\*\\fldinst{HYPERLINK "https://socialpostformatter.app"}}{\\fldrslt{Skool & Social Formatter}}}\\par
 \\par
 ---\\par
 \\par
-Tag @Skool or use #AI without breaking clickable links!\\par
+Tag @Skool, #AI, or $AAPL without breaking clickable links!\\par
 }`;
 
 const OPTION_KEYS = [
@@ -88,23 +101,40 @@ const OPTION_KEYS = [
   'links',
   'strikethrough',
   'underline',
+  'tables',
+  'obsidianCleanup',
+  'protectSocialTags',
+  'protectCashtags',
   'blockquotes',
   'h4',
   'urlSafeUnderscores',
   'stripFrontMatter',
   'extractMedia',
-  'protectSocialTags',
 ];
 
+const DOC_EXTENSION_REGEX = /\.(md|markdown|rtf|docx|html?|mmd|mermaid|txt)$/i;
+const PURE_FENCED_MERMAID_REGEX = /^(`{3,}|~{3,})[ \t]*mermaid\b[^\n]*\n[\s\S]*?\n\1[ \t]*$/i;
+const OBSIDIAN_EMBED_IMG_REGEX =
+  /!\[\[([^\]|\n]+?\.(?:png|jpe?g|gif|webp|svg|avif))(?:\|([^\]\n]*))?\]\]/gi;
+
 const els = {
-  targetSkool: document.getElementById('target-skool'),
-  targetFacebook: document.getElementById('target-facebook'),
+  platformBar: document.getElementById('platform-bar'),
   skoolModeSwitch: document.getElementById('skool-mode-switch'),
-  fbFontSwitch: document.getElementById('fb-font-switch'),
-  fbFontSans: document.getElementById('fb-font-sans'),
-  fbFontSerif: document.getElementById('fb-font-serif'),
   modeEnhanced: document.getElementById('mode-enhanced'),
   modeStrict: document.getElementById('mode-strict'),
+  socialFontSwitch: document.getElementById('social-font-switch'),
+  socialFontSans: document.getElementById('social-font-sans'),
+  socialFontSerif: document.getElementById('social-font-serif'),
+  threadModeSwitch: document.getElementById('thread-mode-switch'),
+  threadSingle: document.getElementById('thread-single'),
+  threadAuto: document.getElementById('thread-auto'),
+  xTierSwitch: document.getElementById('x-tier-switch'),
+  xTierFree: document.getElementById('x-tier-free'),
+  xTierPremium: document.getElementById('x-tier-premium'),
+  linkStyleSwitch: document.getElementById('link-style-switch'),
+  linkStyleDash: document.getElementById('link-style-dash'),
+  linkStyleBio: document.getElementById('link-style-bio'),
+  linkStyleStrip: document.getElementById('link-style-strip'),
   themeToggle: document.getElementById('theme-toggle'),
   themeLabel: document.getElementById('theme-label'),
   strictNote: document.getElementById('strict-note'),
@@ -119,12 +149,15 @@ const els = {
   btnClear: document.getElementById('btn-clear'),
   dropZone: document.getElementById('drop-zone'),
   markdownInput: document.getElementById('markdown-input'),
+  singleOutputWrap: document.getElementById('single-output-wrap'),
   unicodeOutput: document.getElementById('unicode-output'),
+  threadCardsWrap: document.getElementById('thread-cards-wrap'),
   outputHeading: document.getElementById('output-heading'),
   outputHint: document.getElementById('output-hint'),
   inputStats: document.getElementById('input-stats'),
   outputStats: document.getElementById('output-stats'),
   foldIndicator: document.getElementById('fold-indicator'),
+  hashtagIndicator: document.getElementById('hashtag-indicator'),
   loadedFilename: document.getElementById('loaded-filename'),
   modeIndicator: document.getElementById('mode-indicator'),
   btnCopy: document.getElementById('btn-copy'),
@@ -145,10 +178,21 @@ const els = {
 const state = {
   target: 'skool',
   mode: 'enhanced',
-  fbFontStyle: 'sans',
+  socialFontStyle: 'sans',
+  threadMode: false,
+  xPremium: false,
+  socialLinkStyle: 'dash',
   richPasteEnabled: false,
-  enhancedOptions: { ...DEFAULT_OPTIONS, mode: 'enhanced' },
+  enhancedOptions: {
+    tables: true,
+    obsidianCleanup: true,
+    protectCashtags: false,
+    ...DEFAULT_OPTIONS,
+    mode: 'enhanced',
+  },
   loadedFileBaseName: '',
+  loadedSourceFormat: '',
+  threadPosts: [],
   copyTimerId: null,
   dragDepth: 0,
   diagramTheme: 'light',
@@ -160,6 +204,39 @@ const state = {
   mediaRenderSeq: 0,
   mediaTimerId: null,
 };
+
+function fmtNum(n) {
+  return Number(n || 0).toLocaleString('en-US');
+}
+
+function resolveProfile(target = state.target) {
+  if (typeof getPlatformProfile === 'function') {
+    const p = getPlatformProfile(target);
+    if (p) return p;
+  }
+  return (
+    PLATFORM_PROFILES?.[target] || {
+      id: target,
+      label: target.charAt(0).toUpperCase() + target.slice(1),
+      defaultFontStyle: target === 'skool' ? 'serif' : 'sans',
+      charLimit: null,
+      altCharLimit: null,
+      supportsThreads: target === 'x' || target === 'threads',
+      supportsLinkInBio: target === 'tiktok' || target === 'instagram',
+    }
+  );
+}
+
+function isThreadViewActive(profile = resolveProfile()) {
+  return Boolean(profile.supportsThreads && state.threadMode);
+}
+
+function getDefaultCopyLabel() {
+  if (isThreadViewActive() && state.threadPosts.length > 0) {
+    return `Copy All (${state.threadPosts.length})`;
+  }
+  return 'Copy';
+}
 
 function getCurrentTheme() {
   return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
@@ -183,63 +260,94 @@ function applyTheme(theme, persist = false) {
 }
 
 function getActiveOptions() {
-  if (state.target === 'facebook') {
+  const profile = resolveProfile(state.target);
+  if (state.target === 'skool') {
+    if (state.mode === 'strict') {
+      return { ...STRICT_OPTIONS, target: 'skool', fontStyle: 'auto', linkStyle: 'auto' };
+    }
     return {
       ...state.enhancedOptions,
       mode: 'enhanced',
-      target: 'facebook',
-      fontStyle: state.fbFontStyle,
-      protectSocialTags:
-        state.enhancedOptions.protectSocialTags === undefined
-          ? true
-          : state.enhancedOptions.protectSocialTags,
+      target: 'skool',
+      fontStyle: 'auto',
+      linkStyle: 'auto',
     };
   }
-  if (state.mode === 'strict') {
-    return { ...STRICT_OPTIONS, target: 'skool', fontStyle: 'auto' };
-  }
-  return { ...state.enhancedOptions, mode: 'enhanced', target: 'skool', fontStyle: 'auto' };
+
+  return {
+    ...state.enhancedOptions,
+    mode: 'enhanced',
+    target: state.target,
+    fontStyle: state.socialFontStyle,
+    linkStyle: profile.supportsLinkInBio ? state.socialLinkStyle : 'auto',
+  };
 }
 
 function getMediaBaseName() {
   return sanitizeBaseName(state.loadedFileBaseName || 'skool-post');
 }
 
+function buildModeSummary(profile, isStrict) {
+  if (state.target === 'skool') {
+    return isStrict ? 'Strict skoo.li' : 'Enhanced Skool';
+  }
+  const parts = [profile.label, state.socialFontStyle === 'serif' ? 'Serif' : 'Sans'];
+  if (profile.supportsThreads && state.threadMode) {
+    parts.push('Auto-Thread');
+  } else if (state.target === 'x' && state.xPremium) {
+    parts.push('25K');
+  }
+  if (profile.supportsLinkInBio) {
+    if (state.socialLinkStyle === 'bio') parts.push('Link in Bio');
+    else if (state.socialLinkStyle === 'strip') parts.push('Strip URL');
+  }
+  return parts.join(' · ');
+}
+
+function syncToggleButton(btn, active) {
+  if (!btn) return;
+  btn.classList.toggle('is-active', active);
+  btn.setAttribute('aria-pressed', String(active));
+}
+
 function syncModeUI() {
-  const isFacebook = state.target === 'facebook';
-  const isStrict = !isFacebook && state.mode === 'strict';
+  const profile = resolveProfile(state.target);
+  const isSkool = state.target === 'skool';
+  const isStrict = isSkool && state.mode === 'strict';
 
-  els.targetSkool.classList.toggle('is-active', !isFacebook);
-  els.targetSkool.setAttribute('aria-pressed', String(!isFacebook));
-  els.targetFacebook.classList.toggle('is-active', isFacebook);
-  els.targetFacebook.setAttribute('aria-pressed', String(isFacebook));
+  const platformButtons = els.platformBar.querySelectorAll('button[data-target]');
+  for (const btn of platformButtons) {
+    const active = btn.dataset.target === state.target;
+    syncToggleButton(btn, active);
+  }
 
-  els.skoolModeSwitch.hidden = isFacebook;
-  els.fbFontSwitch.hidden = !isFacebook;
+  els.skoolModeSwitch.hidden = !isSkool;
+  els.socialFontSwitch.hidden = isSkool;
+  els.threadModeSwitch.hidden = !profile.supportsThreads;
+  els.xTierSwitch.hidden = state.target !== 'x';
+  els.linkStyleSwitch.hidden = !profile.supportsLinkInBio;
 
-  els.modeEnhanced.classList.toggle('is-active', state.mode !== 'strict');
-  els.modeEnhanced.setAttribute('aria-pressed', String(state.mode !== 'strict'));
-  els.modeStrict.classList.toggle('is-active', state.mode === 'strict');
-  els.modeStrict.setAttribute('aria-pressed', String(state.mode === 'strict'));
+  syncToggleButton(els.modeEnhanced, state.mode !== 'strict');
+  syncToggleButton(els.modeStrict, state.mode === 'strict');
 
-  els.fbFontSans.classList.toggle('is-active', state.fbFontStyle === 'sans');
-  els.fbFontSans.setAttribute('aria-pressed', String(state.fbFontStyle === 'sans'));
-  els.fbFontSerif.classList.toggle('is-active', state.fbFontStyle === 'serif');
-  els.fbFontSerif.setAttribute('aria-pressed', String(state.fbFontStyle === 'serif'));
+  syncToggleButton(els.socialFontSans, state.socialFontStyle === 'sans');
+  syncToggleButton(els.socialFontSerif, state.socialFontStyle === 'serif');
+
+  syncToggleButton(els.threadSingle, !state.threadMode);
+  syncToggleButton(els.threadAuto, state.threadMode);
+
+  syncToggleButton(els.xTierFree, !state.xPremium);
+  syncToggleButton(els.xTierPremium, state.xPremium);
+
+  syncToggleButton(els.linkStyleDash, state.socialLinkStyle === 'dash');
+  syncToggleButton(els.linkStyleBio, state.socialLinkStyle === 'bio');
+  syncToggleButton(els.linkStyleStrip, state.socialLinkStyle === 'strip');
 
   els.strictNote.hidden = !isStrict;
-  if (isFacebook) {
-    els.modeIndicator.textContent =
-      state.fbFontStyle === 'serif' ? 'Facebook · Serif' : 'Facebook · Sans';
-    els.outputHeading.textContent = 'Facebook Unicode Output';
-    els.outputHint.textContent = 'Ready to paste into Facebook';
-    els.mediaHeading.textContent = 'Diagrams & Images Ready for Facebook';
-  } else {
-    els.modeIndicator.textContent = isStrict ? 'Strict skoo.li' : 'Enhanced Skool';
-    els.outputHeading.textContent = 'Skool Unicode Output';
-    els.outputHint.textContent = 'Ready to paste into Skool';
-    els.mediaHeading.textContent = 'Diagrams & Images Ready for Skool';
-  }
+  els.modeIndicator.textContent = buildModeSummary(profile, isStrict);
+  els.outputHeading.textContent = `${profile.label} Unicode Output`;
+  els.outputHint.textContent = `Ready to paste into ${profile.label}`;
+  els.mediaHeading.textContent = `Diagrams & Images Ready for ${profile.label}`;
 
   for (const key of OPTION_KEYS) {
     const checkbox = els.featureToggles.querySelector(`input[data-option="${key}"]`);
@@ -255,37 +363,219 @@ function syncModeUI() {
 
 function syncDiagramThemeUI() {
   const isDark = state.diagramTheme === 'dark';
-  els.diagramThemeLight.classList.toggle('is-active', !isDark);
-  els.diagramThemeLight.setAttribute('aria-pressed', String(!isDark));
-  els.diagramThemeDark.classList.toggle('is-active', isDark);
-  els.diagramThemeDark.setAttribute('aria-pressed', String(isDark));
+  syncToggleButton(els.diagramThemeLight, !isDark);
+  syncToggleButton(els.diagramThemeDark, isDark);
+}
+
+function detectInputFormatInfo(rawInput) {
+  let inputFormat = 'auto';
+  let badgeLabel = 'MD';
+  let badgeKind = 'md';
+
+  if (isRtfInput(rawInput)) {
+    inputFormat = 'rtf';
+    badgeLabel = 'RTF';
+    badgeKind = 'rtf';
+  } else if (isHtmlInput(rawInput)) {
+    inputFormat = 'html';
+    badgeLabel = 'HTML';
+    badgeKind = 'html';
+  } else if (isMermaidInput(rawInput)) {
+    inputFormat = 'mermaid';
+    badgeLabel = 'MERMAID';
+    badgeKind = 'mermaid';
+  } else if (PURE_FENCED_MERMAID_REGEX.test(rawInput.trim())) {
+    inputFormat = 'auto';
+    badgeLabel = 'MERMAID';
+    badgeKind = 'mermaid';
+  }
+
+  if (state.loadedSourceFormat) {
+    badgeLabel = state.loadedSourceFormat;
+    badgeKind = state.loadedSourceFormat.startsWith('DOCX') ? 'docx' : badgeKind;
+  }
+
+  return { inputFormat, badgeLabel, badgeKind };
+}
+
+function updateInputFormatBadge(badgeLabel, badgeKind) {
+  els.inputFormatBadge.textContent = badgeLabel;
+  els.inputFormatBadge.classList.toggle('is-rtf', badgeKind === 'rtf');
+  els.inputFormatBadge.classList.toggle('is-docx', badgeKind === 'docx');
+  els.inputFormatBadge.classList.toggle('is-html', badgeKind === 'html');
+  els.inputFormatBadge.classList.toggle('is-mermaid', badgeKind === 'mermaid');
+}
+
+function renderThreadCards(posts, profile) {
+  els.threadCardsWrap.replaceChildren();
+
+  if (posts.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'thread-empty';
+    empty.textContent = `Formatted ${profile.label} thread cards will appear here...`;
+    els.threadCardsWrap.appendChild(empty);
+    return;
+  }
+
+  const useAltLimit = state.target === 'x' && state.xPremium;
+  const maxChars = useAltLimit ? profile.altCharLimit || 25000 : profile.charLimit;
+  const fragment = document.createDocumentFragment();
+
+  posts.forEach((postText, idx) => {
+    const card = document.createElement('article');
+    card.className = 'thread-card';
+
+    const header = document.createElement('div');
+    header.className = 'thread-card-header';
+
+    const meta = document.createElement('div');
+    meta.className = 'thread-card-meta';
+
+    const title = document.createElement('span');
+    title.className = 'thread-card-title';
+    title.textContent = `Post ${idx + 1} of ${posts.length}`;
+
+    const postDiag = getPlatformDiagnostics(postText, {
+      target: state.target,
+      useAltLimit,
+    });
+    const usedChars =
+      state.target === 'x' ? (postDiag.weightedChars ?? postDiag.chars) : postDiag.chars;
+    const limit = postDiag.charLimit || maxChars;
+
+    const charBadge = document.createElement('span');
+    charBadge.className = 'thread-char-badge';
+    charBadge.textContent = limit ? `${fmtNum(usedChars)} / ${fmtNum(limit)}` : `${fmtNum(usedChars)} chars`;
+    if (postDiag.overLimit) {
+      charBadge.classList.add('is-over-limit');
+    } else if (limit && usedChars / limit >= 0.9) {
+      charBadge.classList.add('is-near-limit');
+    }
+
+    meta.append(title, charBadge);
+
+    const copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.className = 'btn btn-secondary btn-sm thread-copy-btn';
+    const defaultLabel = `Copy Post ${idx + 1}`;
+    copyBtn.textContent = defaultLabel;
+    copyBtn.addEventListener('click', async () => {
+      const ok = await copyTextWithFallback(postText);
+      if (!ok) return;
+      copyBtn.textContent = 'Copied!';
+      copyBtn.classList.add('is-copied');
+      window.setTimeout(() => {
+        copyBtn.textContent = defaultLabel;
+        copyBtn.classList.remove('is-copied');
+      }, 2000);
+    });
+
+    header.append(meta, copyBtn);
+
+    const body = document.createElement('pre');
+    body.className = 'thread-card-text';
+    body.textContent = postText;
+
+    card.append(header, body);
+    fragment.appendChild(card);
+  });
+
+  els.threadCardsWrap.appendChild(fragment);
 }
 
 function renderText() {
   const rawInput = els.markdownInput.value;
-  const detectedRtf = isRtfInput(rawInput);
-  els.inputFormatBadge.textContent = detectedRtf ? 'RTF' : 'MD';
-  els.inputFormatBadge.classList.toggle('is-rtf', detectedRtf);
+  const profile = resolveProfile(state.target);
+  const { inputFormat, badgeLabel, badgeKind } = detectInputFormatInfo(rawInput);
+  updateInputFormatBadge(badgeLabel, badgeKind);
 
   const output = convertMarkdownToSkool(rawInput, {
     ...getActiveOptions(),
     mediaBaseName: getMediaBaseName(),
+    inputFormat,
   });
   els.unicodeOutput.value = output;
 
   const inStats = getStats(rawInput);
-  const outStats = getStats(output);
+  els.inputStats.textContent = `${fmtNum(inStats.chars)} chars · ${fmtNum(inStats.words)} words · ${fmtNum(inStats.lines)} lines`;
 
-  els.inputStats.textContent = `${inStats.chars} chars · ${inStats.words} words · ${inStats.lines} lines`;
-  els.outputStats.textContent = `${outStats.chars} chars · ${outStats.lines} lines`;
+  const useAltLimit = state.target === 'x' && state.xPremium;
+  const diag = getPlatformDiagnostics(output, {
+    target: state.target,
+    useAltLimit,
+  });
 
-  if (state.target === 'facebook' && output.length > 0) {
-    const fold = getFacebookFoldInfo(output);
+  const threadView = isThreadViewActive(profile);
+  if (threadView) {
+    const maxChars = useAltLimit ? profile.altCharLimit || 25000 : profile.charLimit;
+    state.threadPosts = output.trim()
+      ? splitIntoThread(output, {
+          target: state.target,
+          maxChars,
+          addCounter: true,
+        })
+      : [];
+    els.singleOutputWrap.hidden = true;
+    els.threadCardsWrap.hidden = false;
+    renderThreadCards(state.threadPosts, profile);
+  } else {
+    state.threadPosts = [];
+    els.threadCardsWrap.hidden = true;
+    els.singleOutputWrap.hidden = false;
+    els.threadCardsWrap.replaceChildren();
+  }
+
+  if (state.copyTimerId === null) {
+    els.copyLabel.textContent = getDefaultCopyLabel();
+  }
+
+  // Output character / limit indicator
+  const usedChars = state.target === 'x' ? (diag.weightedChars ?? diag.chars) : diag.chars;
+  const unitLabel = state.target === 'x' ? 'weighted chars' : 'chars';
+  if (diag.charLimit) {
+    els.outputStats.textContent = `${fmtNum(usedChars)} / ${fmtNum(diag.charLimit)} ${unitLabel} · ${fmtNum(diag.lines)} lines`;
+  } else {
+    els.outputStats.textContent = `${fmtNum(diag.chars)} chars · ${fmtNum(diag.lines)} lines`;
+  }
+
+  const isOverLimit = Boolean(diag.charLimit && diag.overLimit && !threadView);
+  const isNearLimit = Boolean(
+    diag.charLimit && !diag.overLimit && !threadView && usedChars / diag.charLimit >= 0.9
+  );
+  els.outputStats.classList.toggle('is-over-limit', isOverLimit);
+  els.outputStats.classList.toggle('is-near-limit', isNearLimit);
+
+  // "See more" fold badge
+  if (output.length > 0 && diag.foldInfo) {
     els.foldIndicator.hidden = false;
-    els.foldIndicator.textContent = fold.label;
-    els.foldIndicator.classList.toggle('is-warning', fold.folds);
+    els.foldIndicator.textContent =
+      diag.foldInfo.label ||
+      (diag.foldInfo.folds ? 'Folds behind "see more"' : 'Fits above "see more"');
+    els.foldIndicator.classList.toggle('is-warning', Boolean(diag.foldInfo.folds));
   } else {
     els.foldIndicator.hidden = true;
+    els.foldIndicator.classList.remove('is-warning');
+  }
+
+  // Hashtag count / cap badge
+  const showHashtags =
+    output.length > 0 &&
+    state.target !== 'skool' &&
+    (state.target === 'instagram' ||
+      state.target === 'tiktok' ||
+      diag.hashtagLimit !== null ||
+      diag.hashtagCount > 0);
+
+  if (showHashtags) {
+    els.hashtagIndicator.hidden = false;
+    els.hashtagIndicator.textContent =
+      diag.hashtagLimit !== null && diag.hashtagLimit !== undefined
+        ? `${diag.hashtagCount} / ${diag.hashtagLimit} #tags`
+        : `${diag.hashtagCount} #tags`;
+    els.hashtagIndicator.classList.toggle('is-over-limit', Boolean(diag.overHashtagLimit));
+  } else {
+    els.hashtagIndicator.hidden = true;
+    els.hashtagIndicator.classList.remove('is-over-limit');
   }
 }
 
@@ -296,7 +586,7 @@ function setLoadedFilename(filename) {
     els.loadedFilename.hidden = true;
     return;
   }
-  state.loadedFileBaseName = filename.replace(/\.(md|markdown|rtf|txt)$/i, '');
+  state.loadedFileBaseName = filename.replace(DOC_EXTENSION_REGEX, '');
   els.loadedFilename.textContent = filename;
   els.loadedFilename.hidden = false;
 }
@@ -349,7 +639,9 @@ async function handleSelectedFiles(fileList) {
   const files = Array.from(fileList || []);
   if (files.length === 0) return;
 
-  const docFile = files.find((f) => /\.(md|markdown|rtf|txt)$/i.test(f.name) || !isImageFile(f));
+  const docFile = files.find(
+    (f) => DOC_EXTENSION_REGEX.test(f.name) || isDocxFilename(f.name) || !isImageFile(f)
+  );
   const imageFiles = files.filter((f) => isImageFile(f));
 
   if (docFile) {
@@ -364,10 +656,33 @@ async function handleSelectedFiles(fileList) {
   }
 
   if (docFile) {
-    const text = await docFile.text();
-    els.markdownInput.value = text;
-    setLoadedFilename(docFile.name);
-    renderText();
+    try {
+      const magicBuf = await docFile.slice(0, 4).arrayBuffer();
+      const isDocx = isDocxFilename(docFile.name) || isDocxBuffer(magicBuf);
+
+      if (isDocx) {
+        const buf = await docFile.arrayBuffer();
+        const { markdown } = await parseDocxToMarkdown(buf);
+        els.markdownInput.value = markdown || '';
+        state.loadedSourceFormat = 'DOCX → MD';
+      } else {
+        let text = await docFile.text();
+        if (/\.(mmd|mermaid)$/i.test(docFile.name)) {
+          const trimmed = text.trim();
+          if (trimmed && !/^(`{3,}|~{3,})[ \t]*mermaid\b/i.test(trimmed)) {
+            text = `\`\`\`mermaid\n${trimmed}\n\`\`\`\n`;
+          }
+        }
+        els.markdownInput.value = text;
+        state.loadedSourceFormat = '';
+      }
+
+      setLoadedFilename(docFile.name);
+      renderText();
+    } catch (err) {
+      console.error('Failed to load document:', err);
+      window.alert(`Could not load "${docFile.name}": ${err.message || err}`);
+    }
   }
 
   scheduleMediaRender(true);
@@ -385,22 +700,39 @@ async function copyTextToClipboard(text) {
   return false;
 }
 
-async function copyOutputToClipboard() {
-  const text = els.unicodeOutput.value;
-
-  let copied = await copyTextToClipboard(text);
-  if (!copied) {
-    const prevStart = els.unicodeOutput.selectionStart;
-    const prevEnd = els.unicodeOutput.selectionEnd;
-    els.unicodeOutput.focus();
-    els.unicodeOutput.select();
-    try {
-      copied = document.execCommand('copy');
-    } catch {
-      copied = false;
-    }
-    els.unicodeOutput.setSelectionRange(prevStart, prevEnd);
+async function copyTextWithFallback(text) {
+  if (await copyTextToClipboard(text)) {
+    return true;
   }
+  const helper = document.createElement('textarea');
+  helper.value = text;
+  helper.setAttribute('readonly', '');
+  helper.style.position = 'fixed';
+  helper.style.top = '-9999px';
+  helper.style.opacity = '0';
+  document.body.appendChild(helper);
+  helper.focus();
+  helper.select();
+  let copied = false;
+  try {
+    copied = document.execCommand('copy');
+  } catch {
+    copied = false;
+  }
+  document.body.removeChild(helper);
+  return copied;
+}
+
+function getExportableOutputText() {
+  if (isThreadViewActive() && state.threadPosts.length > 0) {
+    return state.threadPosts.join('\n\n---\n\n');
+  }
+  return els.unicodeOutput.value;
+}
+
+async function copyOutputToClipboard() {
+  const text = getExportableOutputText();
+  const copied = await copyTextWithFallback(text);
 
   if (copied) {
     if (state.copyTimerId !== null) {
@@ -409,7 +741,7 @@ async function copyOutputToClipboard() {
     els.copyLabel.textContent = 'Copied!';
     els.btnCopy.classList.add('is-copied');
     state.copyTimerId = window.setTimeout(() => {
-      els.copyLabel.textContent = 'Copy';
+      els.copyLabel.textContent = getDefaultCopyLabel();
       els.btnCopy.classList.remove('is-copied');
       state.copyTimerId = null;
     }, 2000);
@@ -439,9 +771,9 @@ function triggerUrlDownload(url, filename) {
 }
 
 function downloadOutputAsTxt() {
-  const text = els.unicodeOutput.value;
+  const text = getExportableOutputText();
   const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
-  const baseName = state.loadedFileBaseName || 'skool-post';
+  const baseName = state.loadedFileBaseName || `${state.target}-post`;
   triggerBlobDownload(blob, `${baseName}.txt`);
 }
 
@@ -637,6 +969,7 @@ function createMediaCardElement(entry, seq) {
 async function processMedia() {
   const seq = ++state.mediaRenderSeq;
   const opts = getActiveOptions();
+  const profile = resolveProfile(state.target);
 
   if (!opts.extractMedia) {
     els.mediaSection.hidden = true;
@@ -646,10 +979,25 @@ async function processMedia() {
   }
 
   const baseName = getMediaBaseName();
-  const { items } = extractMedia(els.markdownInput.value, {
+  let mediaSource = els.markdownInput.value;
+  if (opts.obsidianCleanup && mediaSource.includes('![[')) {
+    mediaSource = mediaSource.replace(
+      OBSIDIAN_EMBED_IMG_REGEX,
+      (_, fileTarget, customAlt) => `![${(customAlt || fileTarget).trim()}](${fileTarget.trim()})`
+    );
+  }
+
+  let { items } = extractMedia(mediaSource, {
     baseName,
     stripFrontMatter: opts.stripFrontMatter,
   });
+
+  if (items.length === 0 && isMermaidInput(mediaSource)) {
+    items = extractMedia(`\`\`\`mermaid\n${mediaSource.trim()}\n\`\`\``, {
+      baseName,
+      stripFrontMatter: false,
+    }).items;
+  }
 
   if (items.length === 0) {
     els.mediaSection.hidden = true;
@@ -706,7 +1054,7 @@ async function processMedia() {
       continue;
     }
 
-    // Markdown or HTML image
+    // Markdown, HTML, RTF, or DOCX embedded image
     if (item.kind === 'data') {
       try {
         const { blob, base64 } = await dataUriToBase64AndBlob(item.src);
@@ -777,7 +1125,6 @@ async function processMedia() {
         els.btnOpenFolder.hidden = false;
         els.btnCopyFolderPath.hidden = false;
 
-        // Upgrade remote cards so Download uses the saved local export copy cleanly
         for (const savedItem of result.saved || []) {
           const match = renderedEntries.find((e) => e.item.filename === savedItem.name);
           if (match && match.item.kind === 'remote') {
@@ -789,7 +1136,7 @@ async function processMedia() {
         const errCount = result.errors?.length || 0;
         els.mediaExportStatus.className = 'media-export-bar is-saved';
         els.mediaExportStatus.innerHTML =
-          `<span><strong>Saved ${savedCount} image${savedCount === 1 ? '' : 's'}</strong> for Skool upload in <code></code>` +
+          `<span><strong>Saved ${savedCount} image${savedCount === 1 ? '' : 's'}</strong> for ${profile.label} upload in <code></code>` +
           `${errCount > 0 ? ` (${errCount} skipped/failed)` : ''}</span>`;
         els.mediaExportStatus.querySelector('code').textContent = result.folderPath;
         return;
@@ -805,10 +1152,9 @@ async function processMedia() {
   els.btnCopyFolderPath.hidden = true;
   if (state.localExportAvailable) {
     els.mediaExportStatus.textContent =
-      'Local image references need Locate Image (or drop the image files alongside your .md file) to save into exports/.';
+      'Local image references need Locate Image (or drop the image files alongside your document) to save into exports/.';
   } else {
-    els.mediaExportStatus.textContent =
-      'Static mode: use Copy PNG (paste straight into Skool) or Download, or run "npm run serve" to auto-save files into exports/.';
+    els.mediaExportStatus.textContent = `Static mode: use Copy PNG (paste straight into ${profile.label}) or Download, or run "npm run serve" to auto-save files into exports/.`;
   }
 }
 
@@ -835,37 +1181,28 @@ function insertTextAtCursor(textarea, text) {
   textarea.setSelectionRange(nextPos, nextPos);
 }
 
-function bindEvents() {
-  els.targetSkool.addEventListener('click', () => {
-    if (state.target === 'skool') return;
-    state.target = 'skool';
-    syncModeUI();
-    renderText();
-    scheduleMediaRender(true);
-  });
+function selectPlatform(nextTarget) {
+  if (!nextTarget || nextTarget === state.target) return;
+  if (Array.isArray(PLATFORM_ORDER) && !PLATFORM_ORDER.includes(nextTarget)) return;
 
-  els.targetFacebook.addEventListener('click', () => {
-    if (state.target === 'facebook') return;
-    state.target = 'facebook';
-    // Automatically enable #hashtag / @mention protection when switching to Facebook.
+  state.target = nextTarget;
+  if (nextTarget !== 'skool') {
     state.enhancedOptions.protectSocialTags = true;
-    syncModeUI();
-    renderText();
-    scheduleMediaRender(true);
-  });
+  }
+  if (nextTarget === 'x') {
+    state.enhancedOptions.protectCashtags = true;
+  }
 
-  els.fbFontSans.addEventListener('click', () => {
-    if (state.fbFontStyle === 'sans') return;
-    state.fbFontStyle = 'sans';
-    syncModeUI();
-    renderText();
-  });
+  syncModeUI();
+  renderText();
+  scheduleMediaRender(true);
+}
 
-  els.fbFontSerif.addEventListener('click', () => {
-    if (state.fbFontStyle === 'serif') return;
-    state.fbFontStyle = 'serif';
-    syncModeUI();
-    renderText();
+function bindEvents() {
+  els.platformBar.addEventListener('click', (event) => {
+    const btn = event.target instanceof Element ? event.target.closest('button[data-target]') : null;
+    if (!btn) return;
+    selectPlatform(btn.dataset.target);
   });
 
   els.modeEnhanced.addEventListener('click', () => {
@@ -882,6 +1219,59 @@ function bindEvents() {
     syncModeUI();
     renderText();
     scheduleMediaRender(true);
+  });
+
+  els.socialFontSans.addEventListener('click', () => {
+    if (state.socialFontStyle === 'sans') return;
+    state.socialFontStyle = 'sans';
+    syncModeUI();
+    renderText();
+  });
+
+  els.socialFontSerif.addEventListener('click', () => {
+    if (state.socialFontStyle === 'serif') return;
+    state.socialFontStyle = 'serif';
+    syncModeUI();
+    renderText();
+  });
+
+  els.threadSingle.addEventListener('click', () => {
+    if (!state.threadMode) return;
+    state.threadMode = false;
+    syncModeUI();
+    renderText();
+  });
+
+  els.threadAuto.addEventListener('click', () => {
+    if (state.threadMode) return;
+    state.threadMode = true;
+    syncModeUI();
+    renderText();
+  });
+
+  els.xTierFree.addEventListener('click', () => {
+    if (!state.xPremium) return;
+    state.xPremium = false;
+    syncModeUI();
+    renderText();
+  });
+
+  els.xTierPremium.addEventListener('click', () => {
+    if (state.xPremium) return;
+    state.xPremium = true;
+    syncModeUI();
+    renderText();
+  });
+
+  els.linkStyleSwitch.addEventListener('click', (event) => {
+    const btn =
+      event.target instanceof Element ? event.target.closest('button[data-link-style]') : null;
+    if (!btn) return;
+    const style = btn.dataset.linkStyle;
+    if (!style || style === state.socialLinkStyle) return;
+    state.socialLinkStyle = style;
+    syncModeUI();
+    renderText();
   });
 
   els.themeToggle.addEventListener('click', () => {
@@ -907,15 +1297,18 @@ function bindEvents() {
     const target = event.target;
     if (!(target instanceof HTMLInputElement)) return;
     const key = target.dataset.option;
-    if (!key || state.mode === 'strict') return;
+    if (!key || (state.target === 'skool' && state.mode === 'strict')) return;
     state.enhancedOptions[key] = target.checked;
     renderText();
-    if (key === 'extractMedia' || key === 'stripFrontMatter') {
+    if (key === 'extractMedia' || key === 'stripFrontMatter' || key === 'obsidianCleanup') {
       scheduleMediaRender(true);
     }
   });
 
   els.markdownInput.addEventListener('input', () => {
+    if (!els.markdownInput.value.trim()) {
+      state.loadedSourceFormat = '';
+    }
     renderText();
     scheduleMediaRender(false);
   });
@@ -968,6 +1361,7 @@ function bindEvents() {
   });
 
   els.btnSample.addEventListener('click', () => {
+    state.loadedSourceFormat = '';
     els.markdownInput.value = SAMPLE_MARKDOWN;
     setLoadedFilename('');
     renderText();
@@ -975,6 +1369,7 @@ function bindEvents() {
   });
 
   els.btnRtfSample.addEventListener('click', () => {
+    state.loadedSourceFormat = '';
     els.markdownInput.value = RTF_SAMPLE;
     setLoadedFilename('sample-post.rtf');
     renderText();
@@ -982,6 +1377,7 @@ function bindEvents() {
   });
 
   els.btnMermaidSample.addEventListener('click', () => {
+    state.loadedSourceFormat = '';
     els.markdownInput.value = MERMAID_SAMPLE_MARKDOWN;
     setLoadedFilename('mermaid-workflow-sample.md');
     renderText();
@@ -989,6 +1385,7 @@ function bindEvents() {
   });
 
   els.btnClear.addEventListener('click', () => {
+    state.loadedSourceFormat = '';
     els.markdownInput.value = '';
     setLoadedFilename('');
     renderText();
@@ -1037,7 +1434,7 @@ function bindEvents() {
     }
   });
 
-  // Drag-and-drop .md / .txt / image files onto input editor
+  // Drag-and-drop .md / .rtf / .docx / .html / .mmd / .txt / image files onto input editor
   els.dropZone.addEventListener('dragenter', (event) => {
     if (!event.dataTransfer?.types?.includes('Files')) return;
     event.preventDefault();

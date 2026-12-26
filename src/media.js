@@ -1,4 +1,10 @@
-import { isRtfInput, parseRtfToMarkdown } from './rtf-parser.js';
+import {
+  htmlToMarkdown,
+  isHtmlInput,
+  isMermaidInput,
+  isRtfInput,
+  parseRtfToMarkdown,
+} from './rtf-parser.js';
 
 const ALLOWED_IMAGE_EXTS = new Set([
   '.png',
@@ -23,6 +29,7 @@ const DATA_MIME_TO_EXT = {
 export const FENCED_CODE_REGEX = /^[ \t]{0,3}```([^\n]*)\n([\s\S]*?)^[ \t]{0,3}```[ \t]*$/gm;
 export const INLINE_CODE_REGEX = /(?<!`)(`+)(?!`)([^\n]+?)(?<!`)\1(?!`)/g;
 export const LINKED_IMAGE_REGEX = /\[!\[([^\]\n]*)\]\(((?:<[^>\n]+>|[^\s()\n]+|\([^\s()\n]*\))+(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'))?)\)\]\(((?:[^\s()\n]+|\([^\s()\n]*\))+)\)/g;
+export const OBSIDIAN_IMAGE_REGEX = /!\[\[([^\]|\n]+)(?:\|([^\]\n]*))?\]\]/g;
 export const MARKDOWN_IMAGE_REGEX = /!\[([^\]\n]*)\]\(((?:<[^>\n]+>|[^\s()\n]+|\([^\s()\n]*\))+(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'))?)\)/g;
 export const HTML_IMG_REGEX = /<img\b[^>]*>/gi;
 
@@ -41,7 +48,7 @@ export function stripLeadingFrontMatter(text) {
  */
 export function sanitizeBaseName(name) {
   if (!name || typeof name !== 'string') return 'skool-post';
-  const stripped = name.trim().replace(/\.(md|markdown|rtf|txt)$/i, '');
+  const stripped = name.trim().replace(/\.(md|markdown|rtf|docx|html|htm|mmd|mermaid|txt)$/i, '');
   const safe = stripped
     .replace(/[^a-zA-Z0-9._-]+/g, '-')
     .replace(/-+/g, '-')
@@ -179,15 +186,16 @@ function buildImageItem(index, alt, src, safeBase, order) {
 }
 
 /**
- * Finds all linked Markdown images, standalone Markdown images, and HTML `<img>` tags
+ * Finds all linked Markdown images, Obsidian `![[...]]` embeds, standalone Markdown images, and HTML `<img>` tags
  * in left-to-right document order, resolving overlapping matches without duplicates.
  *
  * @param {string} text
- * @returns {Array<{ kind: 'linked-md' | 'md' | 'html', start: number, end: number, alt: string, src: string, linkUrl?: string }>}
+ * @returns {Array<{ kind: 'linked-md' | 'obsidian' | 'md' | 'html', start: number, end: number, alt: string, src: string, linkUrl?: string }>}
  */
 export function findOrderedImageMatches(text) {
   const patterns = [
     { kind: 'linked-md', regex: new RegExp(LINKED_IMAGE_REGEX.source, 'g') },
+    { kind: 'obsidian', regex: new RegExp(OBSIDIAN_IMAGE_REGEX.source, 'g') },
     { kind: 'md', regex: new RegExp(MARKDOWN_IMAGE_REGEX.source, 'g') },
     { kind: 'html', regex: new RegExp(HTML_IMG_REGEX.source, 'gi') },
   ];
@@ -222,6 +230,17 @@ export function findOrderedImageMatches(text) {
         alt: entry.match[1],
         src,
         linkUrl: entry.match[3],
+      });
+    } else if (entry.kind === 'obsidian') {
+      const src = entry.match[1].trim();
+      if (!src) continue;
+      const alt = (entry.match[2] ?? entry.match[1]).trim();
+      ordered.push({
+        kind: 'obsidian',
+        start: entry.start,
+        end: entry.end,
+        alt,
+        src,
       });
     } else if (entry.kind === 'md') {
       const src = parseImageTarget(entry.match[2]);
@@ -287,7 +306,17 @@ export function extractMedia(markdown, { baseName = 'skool-post', stripFrontMatt
 
   const safeBase = sanitizeBaseName(baseName);
   const rawInput = String(markdown);
-  let text = (isRtfInput(rawInput) ? parseRtfToMarkdown(rawInput).markdown : rawInput).replace(/\r\n?/g, '\n');
+  let normalizedInput;
+  if (isRtfInput(rawInput)) {
+    normalizedInput = parseRtfToMarkdown(rawInput).markdown;
+  } else if (isHtmlInput(rawInput)) {
+    normalizedInput = htmlToMarkdown(rawInput);
+  } else if (isMermaidInput(rawInput)) {
+    normalizedInput = `\`\`\`mermaid\n${rawInput.trim()}\n\`\`\``;
+  } else {
+    normalizedInput = rawInput;
+  }
+  let text = normalizedInput.replace(/\r\n?/g, '\n');
   if (stripFrontMatter) {
     text = stripLeadingFrontMatter(text);
   }

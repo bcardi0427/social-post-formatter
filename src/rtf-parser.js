@@ -117,6 +117,39 @@ export function isRtfInput(text) {
   return typeof text === 'string' && /^\s*\{\\rtf(?:\d|\b)/i.test(text);
 }
 
+/**
+ * Returns true if the input string looks like a full HTML document (`<!DOCTYPE html>`, `<html>`, or `<body>`).
+ *
+ * @param {string} text
+ * @returns {boolean}
+ */
+export function isHtmlInput(text) {
+  return typeof text === 'string' && /^\s*(?:<!doctype\s+html\b|<html\b|<body\b)/i.test(text);
+}
+
+/**
+ * Returns true if the input string looks like a standalone Mermaid diagram source file (`.mmd` / `.mermaid`).
+ *
+ * @param {string} text
+ * @returns {boolean}
+ */
+export function isMermaidInput(text) {
+  if (typeof text !== 'string') return false;
+  let rest = text.replace(/^\uFEFF/, '');
+  while (true) {
+    const next = rest
+      .replace(/^[ \t]*\r?\n/, '')
+      .replace(/^[ \t]*%%\{[\s\S]*?\}%%[ \t]*(?:\r?\n|$)/, '')
+      .replace(/^[ \t]*%%[^\n]*(?:\n|$)/, '');
+    if (next === rest) break;
+    rest = next;
+  }
+  rest = rest.trimStart();
+  return /^(?:flowchart|graph|sequenceDiagram|classDiagram|stateDiagram(?:-v2)?|erDiagram|gantt|pie|mindmap|timeline|xychart-beta|gitGraph|journey|quadrantChart|C4Context)\b/.test(
+    rest
+  );
+}
+
 function makeDefaultState() {
   return {
     bold: false,
@@ -758,9 +791,256 @@ export function parseRtfToMarkdown(rtfText) {
   return { markdown: cleaned };
 }
 
+const HTML_VOID_TAGS = new Set([
+  'area',
+  'base',
+  'br',
+  'col',
+  'embed',
+  'hr',
+  'img',
+  'input',
+  'link',
+  'meta',
+  'param',
+  'source',
+  'track',
+  'wbr',
+]);
+
+const HTML_BLOCK_OPEN_CLOSES_P = new Set([
+  'address',
+  'article',
+  'aside',
+  'blockquote',
+  'div',
+  'dl',
+  'fieldset',
+  'figcaption',
+  'figure',
+  'footer',
+  'form',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'header',
+  'hr',
+  'main',
+  'nav',
+  'ol',
+  'p',
+  'pre',
+  'section',
+  'table',
+  'ul',
+]);
+
+const HTML_NAMED_ENTITIES = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  nbsp: '\u00a0',
+  mdash: '\u2014',
+  ndash: '\u2013',
+  hellip: '\u2026',
+  lsquo: '\u2018',
+  rsquo: '\u2019',
+  ldquo: '\u201c',
+  rdquo: '\u201d',
+  bull: '\u2022',
+  copy: '\u00a9',
+  reg: '\u00ae',
+  trade: '\u2122',
+};
+
+function decodeHtmlEntities(str) {
+  if (!str || !str.includes('&')) return str || '';
+  return str.replace(/&(#x[0-9a-fA-F]+|#\d+|[a-zA-Z][a-zA-Z0-9]*);/g, (full, entity) => {
+    if (entity[0] === '#') {
+      const cp =
+        entity[1] === 'x' || entity[1] === 'X'
+          ? parseInt(entity.slice(2), 16)
+          : parseInt(entity.slice(1), 10);
+      if (!Number.isNaN(cp) && cp >= 0 && cp <= 0x10ffff) {
+        return String.fromCodePoint(cp);
+      }
+      return full;
+    }
+    const lower = entity.toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(HTML_NAMED_ENTITIES, lower)) {
+      return HTML_NAMED_ENTITIES[lower];
+    }
+    return full;
+  });
+}
+
+function findHtmlTagEnd(src, startIdx) {
+  let quote = null;
+  for (let i = startIdx; i < src.length; i++) {
+    const ch = src[i];
+    if (quote) {
+      if (ch === quote) quote = null;
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+    } else if (ch === '>') {
+      return i;
+    }
+  }
+  return -1;
+}
+
+function createLiteElement(tagName, attrs = {}) {
+  return {
+    nodeType: 1,
+    tagName: tagName.toUpperCase(),
+    attrs,
+    childNodes: [],
+    get children() {
+      return this.childNodes.filter((c) => c.nodeType === 1);
+    },
+    get textContent() {
+      return this.childNodes
+        .map((c) => (c.nodeType === 3 ? c.nodeValue : c.textContent || ''))
+        .join('');
+    },
+    getAttribute(name) {
+      const key = String(name).toLowerCase();
+      return Object.prototype.hasOwnProperty.call(this.attrs, key) ? this.attrs[key] : null;
+    },
+  };
+}
+
+function parseHtmlAttributes(attrStr) {
+  const attrs = Object.create(null);
+  if (!attrStr) return attrs;
+  const regex = /([a-zA-Z_:@][\w:.-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+  for (const m of attrStr.matchAll(regex)) {
+    const key = m[1].toLowerCase();
+    const rawVal = m[2] ?? m[3] ?? m[4] ?? '';
+    attrs[key] = decodeHtmlEntities(rawVal);
+  }
+  return attrs;
+}
+
 /**
- * Lightweight HTML-to-Markdown converter for browser Rich Paste (Word / Google Docs / Web).
- * Falls back cleanly to stripping tags if DOMParser is unavailable.
+ * Pure-JS HTML parser fallback for Node environments where `DOMParser` is unavailable.
+ */
+function parseHtmlLite(html) {
+  const root = createLiteElement('body');
+  const stack = [root];
+  let i = 0;
+  const len = html.length;
+
+  const topTag = () => stack[stack.length - 1].tagName.toLowerCase();
+
+  function popToTag(targetLower, stopTags = null) {
+    for (let s = stack.length - 1; s > 0; s--) {
+      const t = stack[s].tagName.toLowerCase();
+      if (t === targetLower) {
+        stack.length = s;
+        return true;
+      }
+      if (stopTags && stopTags.has(t)) {
+        return false;
+      }
+    }
+    return false;
+  }
+
+  while (i < len) {
+    const lt = html.indexOf('<', i);
+    if (lt < 0) {
+      const text = decodeHtmlEntities(html.slice(i));
+      if (text) stack[stack.length - 1].childNodes.push({ nodeType: 3, nodeValue: text });
+      break;
+    }
+
+    if (lt > i) {
+      const text = decodeHtmlEntities(html.slice(i, lt));
+      if (text) stack[stack.length - 1].childNodes.push({ nodeType: 3, nodeValue: text });
+    }
+
+    if (html.startsWith('<!--', lt)) {
+      const endComment = html.indexOf('-->', lt + 4);
+      i = endComment >= 0 ? endComment + 3 : len;
+      continue;
+    }
+
+    if (html.startsWith('<!', lt) || html.startsWith('<?', lt)) {
+      const endDecl = findHtmlTagEnd(html, lt + 2);
+      i = endDecl >= 0 ? endDecl + 1 : len;
+      continue;
+    }
+
+    const gt = findHtmlTagEnd(html, lt + 1);
+    if (gt < 0) {
+      const text = decodeHtmlEntities(html.slice(lt));
+      if (text) stack[stack.length - 1].childNodes.push({ nodeType: 3, nodeValue: text });
+      break;
+    }
+
+    const rawTag = html.slice(lt + 1, gt).trim();
+    i = gt + 1;
+    if (!rawTag) continue;
+
+    if (rawTag[0] === '/') {
+      const closeName = rawTag.slice(1).trim().split(/\s+/)[0]?.toLowerCase();
+      if (closeName) popToTag(closeName);
+      continue;
+    }
+
+    const selfClosing = rawTag.endsWith('/');
+    const cleanTag = selfClosing ? rawTag.slice(0, -1).trim() : rawTag;
+    const match = cleanTag.match(/^([a-zA-Z][a-zA-Z0-9:-]*)([\s\S]*)$/);
+    if (!match) continue;
+
+    const tag = match[1].toLowerCase();
+    const attrs = parseHtmlAttributes(match[2]);
+
+    // Skip raw-text / non-visual containers (<script>, <style>, <head>) cleanly
+    if (tag === 'script' || tag === 'style') {
+      if (!selfClosing) {
+        const closeRe = new RegExp(`<\\/${tag}\\s*>`, 'ig');
+        closeRe.lastIndex = i;
+        const closeMatch = closeRe.exec(html);
+        i = closeMatch ? closeMatch.index + closeMatch[0].length : len;
+      }
+      continue;
+    }
+
+    // Handle implicit HTML tag closures
+    if (tag === 'li' && topTag() === 'li') {
+      stack.pop();
+    } else if (tag === 'li') {
+      popToTag('li', new Set(['ul', 'ol']));
+    } else if ((tag === 'td' || tag === 'th') && (topTag() === 'td' || topTag() === 'th')) {
+      stack.pop();
+    } else if (tag === 'tr') {
+      if (topTag() === 'td' || topTag() === 'th') stack.pop();
+      if (topTag() === 'tr') stack.pop();
+    } else if (HTML_BLOCK_OPEN_CLOSES_P.has(tag)) {
+      popToTag('p', new Set(['td', 'th', 'li', 'blockquote', 'body']));
+    }
+
+    const el = createLiteElement(tag, attrs);
+    stack[stack.length - 1].childNodes.push(el);
+
+    if (!selfClosing && !HTML_VOID_TAGS.has(tag)) {
+      stack.push(el);
+    }
+  }
+
+  return root;
+}
+
+/**
+ * Lightweight HTML-to-Markdown converter for browser Rich Paste & `.html` files (Word / Google Docs / Notion / Web).
+ * Works identically in browsers (via `DOMParser`) and in Node (via zero-dependency pure-JS HTML parser).
  *
  * @param {string} html
  * @returns {string}
@@ -768,16 +1048,14 @@ export function parseRtfToMarkdown(rtfText) {
 export function htmlToMarkdown(html) {
   if (!html || typeof html !== 'string') return '';
 
-  if (typeof DOMParser === 'undefined') {
-    return html
-      .replace(/<br\s*\/?>/gi, '\n')
-      .replace(/<\/(p|div|li|h[1-6])>/gi, '\n')
-      .replace(/<[^>]+>/g, '')
-      .trim();
+  let rootBody;
+  if (typeof DOMParser !== 'undefined') {
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(html, 'text/html');
+    rootBody = doc.body;
+  } else {
+    rootBody = parseHtmlLite(html);
   }
-
-  const parser = new DOMParser();
-  const doc = parser.parseFromString(html, 'text/html');
 
   function wrapInline(content, prefix, suffix = prefix) {
     if (!content) return '';
@@ -790,6 +1068,21 @@ export function htmlToMarkdown(html) {
     return `${lead}${prefix}${core}${suffix}${trail}`;
   }
 
+  function collectTableRows(tableNode) {
+    const trs = [];
+    for (const child of Array.from(tableNode.children)) {
+      const cTag = child.tagName.toLowerCase();
+      if (cTag === 'tr') {
+        trs.push(child);
+      } else if (cTag === 'thead' || cTag === 'tbody' || cTag === 'tfoot') {
+        for (const sub of Array.from(child.children)) {
+          if (sub.tagName.toLowerCase() === 'tr') trs.push(sub);
+        }
+      }
+    }
+    return trs;
+  }
+
   function convertNode(node, ctx = {}) {
     if (node.nodeType === 3) {
       return node.nodeValue.replace(/\u00a0/g, ' ').replace(/\s+/g, ' ');
@@ -797,16 +1090,38 @@ export function htmlToMarkdown(html) {
     if (node.nodeType !== 1) return '';
 
     const tag = node.tagName.toLowerCase();
-    if (tag === 'script' || tag === 'style' || tag === 'meta' || tag === 'head') {
+    if (
+      tag === 'script' ||
+      tag === 'style' ||
+      tag === 'meta' ||
+      tag === 'head' ||
+      tag === 'noscript' ||
+      tag === 'template'
+    ) {
       return '';
     }
 
     if (tag === 'br') return '\n';
     if (tag === 'hr') return '\n\n---\n\n';
 
+    if (tag === 'img') {
+      const src = (node.getAttribute('src') || '').trim();
+      if (!src) return '';
+      const alt = (node.getAttribute('alt') || '').replace(/\s+/g, ' ').trim();
+      return `![${alt}](${src})`;
+    }
+
     if (tag === 'pre') {
-      const codeText = (node.textContent || '').replace(/\n$/, '');
-      return `\n\n\`\`\`\n${codeText}\n\`\`\`\n\n`;
+      const codeChild =
+        node.children.length === 1 && node.children[0].tagName.toLowerCase() === 'code'
+          ? node.children[0]
+          : null;
+      const langMatch = (codeChild?.getAttribute('class') || '').match(
+        /\blanguage-([a-zA-Z0-9_-]+)/
+      );
+      const lang = langMatch ? langMatch[1] : '';
+      const codeText = (node.textContent || '').replace(/^\r?\n/, '').replace(/\r?\n$/, '');
+      return `\n\n\`\`\`${lang}\n${codeText}\n\`\`\`\n\n`;
     }
 
     if (tag === 'code') {
@@ -820,10 +1135,43 @@ export function htmlToMarkdown(html) {
         .map((c) => convertNode(c, ctx))
         .join('');
 
-    if (tag === 'h1' || tag === 'h2' || tag === 'h3' || tag === 'h4') {
-      const level = Number(tag[1]);
+    if (tag === 'h1' || tag === 'h2' || tag === 'h3' || tag === 'h4' || tag === 'h5' || tag === 'h6') {
+      const level = Math.min(4, Number(tag[1]));
       const inner = childText().replace(/\s+/g, ' ').trim();
       return inner ? `\n\n${'#'.repeat(level)} ${inner}\n\n` : '';
+    }
+
+    if (tag === 'table') {
+      const trNodes = collectTableRows(node);
+      const rows = [];
+      for (const tr of trNodes) {
+        const cells = Array.from(tr.children)
+          .filter((el) => {
+            const ct = el.tagName.toLowerCase();
+            return ct === 'th' || ct === 'td';
+          })
+          .map((cell) =>
+            Array.from(cell.childNodes)
+              .map((c) => convertNode(c, { ...ctx, inTableCell: true }))
+              .join('')
+              .replace(/\s+/g, ' ')
+              .replace(/\|/g, '\\|')
+              .trim()
+          );
+        if (cells.length > 0) rows.push(cells);
+      }
+      if (rows.length === 0) return '';
+      const colCount = Math.max(...rows.map((r) => r.length), 0);
+      if (colCount === 0) return '';
+      const normalized = rows.map((r) => {
+        const copy = r.slice();
+        while (copy.length < colCount) copy.push('');
+        return copy;
+      });
+      const header = `| ${normalized[0].join(' | ')} |`;
+      const divider = `| ${Array(colCount).fill('---').join(' | ')} |`;
+      const body = normalized.slice(1).map((r) => `| ${r.join(' | ')} |`);
+      return `\n\n${[header, divider, ...body].join('\n')}\n\n`;
     }
 
     if (tag === 'blockquote') {
@@ -839,11 +1187,15 @@ export function htmlToMarkdown(html) {
     if (tag === 'ul' || tag === 'ol') {
       const items = Array.from(node.children).filter((el) => el.tagName.toLowerCase() === 'li');
       const lines = items.map((li, idx) => {
-        const inner = Array.from(li.childNodes)
+        const rawInner = Array.from(li.childNodes)
           .map((c) => convertNode(c, { ...ctx, listDepth: (ctx.listDepth || 0) + 1 }))
           .join('')
-          .replace(/^\n+|\n+$/g, '')
-          .trim();
+          .replace(/^\n+|\n+$/g, '');
+        const nlIdx = rawInner.indexOf('\n');
+        const inner =
+          nlIdx >= 0
+            ? `${rawInner.slice(0, nlIdx).trim()}\n${rawInner.slice(nlIdx + 1).replace(/^[ \t]*\n+/, '')}`
+            : rawInner.trim();
         const indent = '  '.repeat(ctx.listDepth || 0);
         const marker = tag === 'ol' ? `${idx + 1}. ` : '- ';
         return `${indent}${marker}${inner}`;
@@ -886,14 +1238,25 @@ export function htmlToMarkdown(html) {
 
     if (tag === 'p' || tag === 'div') {
       const trimmed = out.trim();
+      if (ctx.inTableCell) return trimmed ? `${trimmed} ` : '';
       return trimmed ? `\n\n${trimmed}\n\n` : '\n';
     }
 
     return out;
   }
 
-  return convertNode(doc.body)
-    .replace(/[ \t]+\n/g, '\n')
+  const rawMd = convertNode(rootBody);
+  const parts = rawMd.split(/(```[\s\S]*?```)/g);
+  return parts
+    .map((part, idx) => {
+      if (idx % 2 === 1) return part;
+      return part
+        .replace(/\n[ \t]+(?=\n)/g, '\n')
+        .replace(/[ \t]+\n/g, '\n')
+        .replace(/^(?![ \t]*(?:[-*] |\d+\. |> ))[ \t]+/gm, '')
+        .replace(/\n{3,}/g, '\n\n');
+    })
+    .join('')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }

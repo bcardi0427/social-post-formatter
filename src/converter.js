@@ -1,6 +1,4 @@
 import {
-  FACEBOOK_HORIZONTAL_RULE,
-  HORIZONTAL_RULE,
   toMonospace,
   toSansBold,
   toSansBoldItalic,
@@ -28,7 +26,32 @@ import {
 
 import { htmlToMarkdown, isRtfInput, parseRtfToMarkdown } from './rtf-parser.js';
 
-export { extractMedia, sanitizeBaseName, formatMediaPlaceholder, isRtfInput, parseRtfToMarkdown, htmlToMarkdown };
+import {
+  PLATFORM_ORDER,
+  PLATFORM_PROFILES,
+  countHashtags,
+  countWeightedChars,
+  getPlatformDiagnostics,
+  getPlatformProfile,
+} from './platforms.js';
+
+import { splitIntoThread } from './thread-splitter.js';
+
+export {
+  PLATFORM_ORDER,
+  PLATFORM_PROFILES,
+  countHashtags,
+  countWeightedChars,
+  extractMedia,
+  formatMediaPlaceholder,
+  getPlatformDiagnostics,
+  getPlatformProfile,
+  htmlToMarkdown,
+  isRtfInput,
+  parseRtfToMarkdown,
+  sanitizeBaseName,
+  splitIntoThread,
+};
 
 export const DEFAULT_OPTIONS = Object.freeze({
   mode: 'enhanced',
@@ -45,6 +68,11 @@ export const DEFAULT_OPTIONS = Object.freeze({
   stripFrontMatter: true,
   extractMedia: true,
   protectSocialTags: false,
+  linkStyle: 'auto',
+  obsidianCleanup: true,
+  tables: true,
+  tableStyle: 'cards',
+  protectCashtags: false,
 });
 
 export const STRICT_OPTIONS = Object.freeze({
@@ -62,7 +90,20 @@ export const STRICT_OPTIONS = Object.freeze({
   stripFrontMatter: false,
   extractMedia: false,
   protectSocialTags: false,
+  linkStyle: 'auto',
+  obsidianCleanup: false,
+  tables: false,
+  tableStyle: 'cards',
+  protectCashtags: false,
 });
+
+const VALID_LINK_STYLES = ['auto', 'parens', 'dash', 'bio', 'strip'];
+const VALID_TABLE_STYLES = ['cards', 'compact'];
+const HTML_DOC_SNIFF_REGEX = /^\s*(?:<!doctype\s+html\b|<html\b|<body\b)/i;
+const CASHTAG_REGEX = /(^|(?<=[\s(*_~]))\$[A-Za-z]{1,10}\b(?![0-9])/g;
+const HASHTAG_PROTECT_REGEX = /(^|(?<=[\s(*_~]))#[A-Za-z][A-Za-z0-9_]{0,63}/g;
+const MENTION_PROTECT_REGEX = /(^|(?<=[\s(*_~]))@[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*/g;
+const TABLE_SEPARATOR_REGEX = /^[ \t]*\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)+\|?[ \t]*$/;
 
 /**
  * Resolves conversion options against DEFAULT_OPTIONS (enhanced) or STRICT_OPTIONS (strict).
@@ -82,38 +123,54 @@ export function resolveOptions(options = {}) {
     }
   }
   resolved.mode = isStrict ? 'strict' : 'enhanced';
-  resolved.target = safeOptions.target === 'facebook' ? 'facebook' : 'skool';
+  resolved.target = PLATFORM_ORDER.includes(safeOptions.target) ? safeOptions.target : 'skool';
   resolved.fontStyle =
     safeOptions.fontStyle === 'sans' || safeOptions.fontStyle === 'serif' || safeOptions.fontStyle === 'auto'
       ? safeOptions.fontStyle
       : 'auto';
+  resolved.linkStyle = VALID_LINK_STYLES.includes(safeOptions.linkStyle) ? safeOptions.linkStyle : 'auto';
+  resolved.tableStyle = VALID_TABLE_STYLES.includes(safeOptions.tableStyle) ? safeOptions.tableStyle : 'cards';
 
-  if (resolved.target === 'facebook' && !isStrict && safeOptions.protectSocialTags === undefined) {
+  if (!isStrict && resolved.target !== 'skool' && safeOptions.protectSocialTags === undefined) {
     resolved.protectSocialTags = true;
+  }
+
+  if (!isStrict && resolved.target === 'x' && safeOptions.protectCashtags === undefined) {
+    resolved.protectCashtags = true;
   }
 
   return resolved;
 }
 
 /**
- * Normalizes Markdown or RTF input into Markdown text.
+ * Normalizes Markdown, RTF, HTML, or standalone Mermaid input into Markdown text.
  *
  * @param {string} input
- * @param {{ inputFormat?: 'auto' | 'markdown' | 'rtf' }} [options]
+ * @param {{ inputFormat?: 'auto' | 'markdown' | 'rtf' | 'html' | 'mermaid' }} [options]
  * @returns {string}
  */
 export function normalizeInputToMarkdown(input, { inputFormat = 'auto' } = {}) {
   if (input === null || input === undefined || input === '') return '';
   const str = String(input);
-  if (inputFormat === 'rtf' || (inputFormat !== 'markdown' && isRtfInput(str))) {
+  if (inputFormat === 'rtf' || (inputFormat === 'auto' && isRtfInput(str))) {
     return parseRtfToMarkdown(str).markdown;
+  }
+  if (inputFormat === 'html' || (inputFormat === 'auto' && HTML_DOC_SNIFF_REGEX.test(str))) {
+    return htmlToMarkdown(str);
+  }
+  if (inputFormat === 'mermaid') {
+    const trimmed = str.trim();
+    if (!trimmed) return '';
+    if (trimmed.startsWith('```')) return str;
+    return `\`\`\`mermaid\n${trimmed}\n\`\`\``;
   }
   return str;
 }
 
 function getStyleSet(opts) {
+  const profile = getPlatformProfile(opts.target);
   const useSans =
-    opts.fontStyle === 'sans' || (opts.fontStyle === 'auto' && opts.target === 'facebook');
+    opts.fontStyle === 'sans' || (opts.fontStyle === 'auto' && profile.defaultFontStyle === 'sans');
   return {
     h1: toSansBoldUpper,
     h2: useSans ? toSansBold : toSerifBold,
@@ -122,8 +179,26 @@ function getStyleSet(opts) {
     bold: useSans ? toSansBold : toSerifBold,
     italic: useSans ? toSansItalic : toSerifItalic,
     boldItalic: useSans ? toSansBoldItalic : toSerifBoldItalic,
-    divider: opts.target === 'facebook' ? FACEBOOK_HORIZONTAL_RULE : HORIZONTAL_RULE,
+    divider: profile.divider,
   };
+}
+
+function getEffectiveLinkStyle(opts) {
+  return opts.linkStyle !== 'auto' ? opts.linkStyle : getPlatformProfile(opts.target).defaultLinkStyle;
+}
+
+function formatResolvedLink(styledLabel, rawLabel, url, opts) {
+  const linkStyle = getEffectiveLinkStyle(opts);
+  if (linkStyle === 'dash') {
+    return rawLabel.trim() === url.trim() ? url : `${styledLabel} \u2014 ${url}`;
+  }
+  if (linkStyle === 'bio') {
+    return `${styledLabel} (link in bio)`;
+  }
+  if (linkStyle === 'strip') {
+    return styledLabel;
+  }
+  return `${styledLabel} (${url})`;
 }
 
 const TOKEN_START = '\uE000\uE002';
@@ -209,13 +284,7 @@ function resolveTokens(text, tokens, opts, styles, { upgradeBoldToBoldItalic = f
       const styledLabel = linkLabelStyleFn
         ? styleAndResolve(entry.rawLabel, tokens, opts, styles, linkLabelStyleFn)
         : entry.formattedLabel;
-      if (opts.target === 'facebook') {
-        if (entry.rawLabel.trim() === entry.url.trim()) {
-          return entry.url;
-        }
-        return `${styledLabel} \u2014 ${entry.url}`;
-      }
-      return `${styledLabel} (${entry.url})`;
+      return formatResolvedLink(styledLabel, entry.rawLabel, entry.url, opts);
     }
     if (entry.type === 'bold') {
       return renderBoldBody(entry.body, tokens, opts, styles, upgradeBoldToBoldItalic);
@@ -265,9 +334,26 @@ function renderBoldBody(body, tokens, opts, styles, asBoldItalic = false) {
   return styleAndResolve(working, tokens, opts, styles, outerFn);
 }
 
+function applyObsidianCleanup(text) {
+  let working = text;
+  // Obsidian image embeds: ![[image.png]] or ![[image.png|Custom Alt]]
+  working = working.replace(/!\[\[([^\]|\n]+)(?:\|([^\]\n]*))?\]\]/g, (_, rawTarget, rawAlt) => {
+    const target = rawTarget.trim();
+    const alt = rawAlt !== undefined && rawAlt.trim() !== '' ? rawAlt.trim() : target;
+    const safeTarget = /\s/.test(target) ? `<${target}>` : target;
+    return `![${alt}](${safeTarget})`;
+  });
+  // Obsidian wikilinks: [[Page Name|Custom Label]] -> Custom Label, [[Page Name]] -> Page Name
+  working = working.replace(/(?<!!)\[\[([^\]|\n]+)\|([^\]\n]+)\]\]/g, (_, _page, label) => label.trim());
+  working = working.replace(/(?<!!)\[\[([^\]|\n]+)\]\]/g, (_, page) => page.trim());
+  // Obsidian highlights: ==highlighted text== -> highlighted text
+  working = working.replace(/==(?!\s)([^\n=]+?)(?<!\s)==/g, '$1');
+  return working;
+}
+
 /**
- * Protects inline code, extracted images, Markdown links, and bare URLs with PUA placeholders
- * before heading or inline emphasis formatting runs.
+ * Protects inline code, Obsidian syntax, extracted images, Markdown links, bare URLs,
+ * social tags, and cashtags with PUA placeholders before heading or inline emphasis runs.
  */
 function protectInlineEntities(text, tokens, opts, styles, headingStyleFn = null, mediaState = null) {
   let working = text;
@@ -281,11 +367,15 @@ function protectInlineEntities(text, tokens, opts, styles, headingStyleFn = null
           : rawInner;
       return makePlaceholder(tokens, { type: 'raw', value: toMonospace(codeText) });
     });
-  } else if (opts.extractMedia) {
-    // Protect inline code spans even when inlineCode styling is off so example `![alt](src)` isn't extracted.
+  } else if (opts.extractMedia || opts.obsidianCleanup) {
+    // Protect inline code spans even when inlineCode styling is off so `![alt](src)` or `[[wikilink]]` isn't touched.
     working = working.replace(INLINE_CODE_REGEX, (fullMatch) =>
       makePlaceholder(tokens, { type: 'raw', value: fullMatch })
     );
+  }
+
+  if (opts.obsidianCleanup) {
+    working = applyObsidianCleanup(working);
   }
 
   if (opts.extractMedia && mediaState) {
@@ -309,9 +399,7 @@ function protectInlineEntities(text, tokens, opts, styles, headingStyleFn = null
         const value =
           entry.kind === 'linked-md'
             ? opts.links
-              ? opts.target === 'facebook'
-                ? `${placeholder} \u2014 ${entry.linkUrl}`
-                : `${placeholder} (${entry.linkUrl})`
+              ? formatResolvedLink(placeholder, placeholder, entry.linkUrl, opts)
               : `[${placeholder}](${entry.linkUrl})`
             : placeholder;
         rebuilt += makePlaceholder(tokens, { type: 'raw', value });
@@ -341,19 +429,26 @@ function protectInlineEntities(text, tokens, opts, styles, headingStyleFn = null
     );
   }
 
-  if (opts.urlSafeUnderscores || opts.protectSocialTags) {
+  if (opts.urlSafeUnderscores || opts.protectSocialTags || opts.protectCashtags) {
     working = working.replace(/https?:\/\/[^\s<>)\]]+/g, (url) =>
       makePlaceholder(tokens, { type: 'raw', value: url })
     );
   }
 
   if (opts.protectSocialTags) {
-    // Keep #hashtags and @mentions plain ASCII so Facebook keeps them clickable & searchable.
-    working = working.replace(/(^|(?<=[\s(]))#[A-Za-z][A-Za-z0-9_]{0,63}/g, (tag) =>
+    // Keep #hashtags and @mentions plain ASCII so social platforms keep them clickable & searchable.
+    working = working.replace(HASHTAG_PROTECT_REGEX, (tag) =>
       makePlaceholder(tokens, { type: 'raw', value: tag })
     );
-    working = working.replace(/(^|(?<=[\s(]))@[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*/g, (mention) =>
+    working = working.replace(MENTION_PROTECT_REGEX, (mention) =>
       makePlaceholder(tokens, { type: 'raw', value: mention })
+    );
+  }
+
+  if (opts.protectCashtags) {
+    // Keep $CASHTAGS ($BTC, $NVDA, $AAPL) plain ASCII while leaving numeric prices ($500) untouched.
+    working = working.replace(CASHTAG_REGEX, (cashtag) =>
+      makePlaceholder(tokens, { type: 'raw', value: cashtag })
     );
   }
 
@@ -388,17 +483,22 @@ function formatInlineWithTokens(
   if (!skipInlineCodeAndLinks) {
     working = protectInlineEntities(working, tokens, opts, styles, null, mediaState);
   } else {
-    if (opts.urlSafeUnderscores || opts.protectSocialTags) {
+    if (opts.urlSafeUnderscores || opts.protectSocialTags || opts.protectCashtags) {
       working = working.replace(/https?:\/\/[^\s<>)\]]+/g, (url) =>
         makePlaceholder(tokens, { type: 'raw', value: url })
       );
     }
     if (opts.protectSocialTags) {
-      working = working.replace(/(^|(?<=[\s(]))#[A-Za-z][A-Za-z0-9_]{0,63}/g, (tag) =>
+      working = working.replace(HASHTAG_PROTECT_REGEX, (tag) =>
         makePlaceholder(tokens, { type: 'raw', value: tag })
       );
-      working = working.replace(/(^|(?<=[\s(]))@[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*/g, (mention) =>
+      working = working.replace(MENTION_PROTECT_REGEX, (mention) =>
         makePlaceholder(tokens, { type: 'raw', value: mention })
+      );
+    }
+    if (opts.protectCashtags) {
+      working = working.replace(CASHTAG_REGEX, (cashtag) =>
+        makePlaceholder(tokens, { type: 'raw', value: cashtag })
       );
     }
   }
@@ -525,10 +625,216 @@ function convertLine(line, opts, styles, mediaState = null) {
 }
 
 /**
- * Converts Markdown or RTF input into Skool- or Facebook-compatible Unicode text.
+ * Splits a GFM Markdown table row into trimmed cell strings while respecting
+ * escaped pipes (`\|`) and inline backtick code spans (e.g. `` `a|b` ``).
+ *
+ * @param {string} line
+ * @returns {{ cells: string[], hasPipe: boolean }}
+ */
+function parseTableRow(line) {
+  const trimmed = line.trim();
+  const rawCells = [];
+  let current = '';
+  let i = 0;
+  let hasPipe = false;
+  let startsWithPipe = false;
+  let endedWithUnescapedPipe = false;
+
+  while (i < trimmed.length) {
+    const ch = trimmed[i];
+
+    if (ch === '`') {
+      let tickLen = 1;
+      while (i + tickLen < trimmed.length && trimmed[i + tickLen] === '`') {
+        tickLen += 1;
+      }
+      // Search for matching closing run of exact length `tickLen`
+      let closeIdx = -1;
+      let searchPos = i + tickLen;
+      while (searchPos < trimmed.length) {
+        const nextTick = trimmed.indexOf('`', searchPos);
+        if (nextTick === -1) break;
+        let runLen = 1;
+        while (nextTick + runLen < trimmed.length && trimmed[nextTick + runLen] === '`') {
+          runLen += 1;
+        }
+        if (runLen === tickLen) {
+          closeIdx = nextTick;
+          break;
+        }
+        searchPos = nextTick + runLen;
+      }
+
+      if (closeIdx !== -1) {
+        current += trimmed.slice(i, closeIdx + tickLen);
+        i = closeIdx + tickLen;
+        endedWithUnescapedPipe = false;
+        continue;
+      }
+
+      current += trimmed.slice(i, i + tickLen);
+      i += tickLen;
+      endedWithUnescapedPipe = false;
+      continue;
+    }
+
+    if (ch === '\\' && i + 1 < trimmed.length) {
+      const next = trimmed[i + 1];
+      if (next === '|') {
+        current += '|';
+        i += 2;
+        endedWithUnescapedPipe = false;
+        continue;
+      }
+      if (next === '\\') {
+        current += '\\\\';
+        i += 2;
+        endedWithUnescapedPipe = false;
+        continue;
+      }
+    }
+
+    if (ch === '|') {
+      if (i === 0) {
+        startsWithPipe = true;
+      }
+      hasPipe = true;
+      rawCells.push(current);
+      current = '';
+      endedWithUnescapedPipe = true;
+      i += 1;
+      continue;
+    }
+
+    if (ch !== ' ' && ch !== '\t') {
+      endedWithUnescapedPipe = false;
+    }
+    current += ch;
+    i += 1;
+  }
+
+  rawCells.push(current);
+
+  if (startsWithPipe && rawCells.length > 0 && rawCells[0] === '') {
+    rawCells.shift();
+  }
+  if (endedWithUnescapedPipe && rawCells.length > 0 && rawCells[rawCells.length - 1].trim() === '') {
+    rawCells.pop();
+  }
+
+  return {
+    cells: rawCells.map((c) => c.trim()),
+    hasPipe,
+  };
+}
+
+function isFencedPlaceholderLine(line) {
+  return line.startsWith(TOKEN_START) && line.endsWith(TOKEN_END);
+}
+
+function isCandidateTableBodyLine(line) {
+  if (!line || !line.trim()) return false;
+  if (isFencedPlaceholderLine(line)) return false;
+  if (/^[ \t]*>/.test(line)) return false;
+  if (/^[ \t]*-{3,}[ \t]*$/.test(line)) return false;
+  return parseTableRow(line).hasPipe;
+}
+
+function formatCardRowTitle(rawTitle, opts, styles, mediaState) {
+  const trimmed = rawTitle.trim();
+  if (!trimmed) return '';
+  if (trimmed.includes('**') || trimmed.includes('__')) {
+    return formatInline(trimmed, opts, styles, mediaState);
+  }
+  return formatInline(`**${trimmed}**`, opts, styles, mediaState);
+}
+
+function renderMarkdownTable(headers, rows, opts, styles, mediaState) {
+  const formattedHeaders = headers.map((h) => formatInline(h, opts, styles, mediaState));
+
+  if (opts.tableStyle === 'compact') {
+    return rows
+      .map((rowCells) => {
+        const colCount = Math.max(headers.length, rowCells.length);
+        const col0 = formatInline(rowCells[0] ?? '', opts, styles, mediaState);
+        const rest = [];
+        for (let c = 1; c < colCount; c++) {
+          const val = (rowCells[c] ?? '').trim();
+          if (val) {
+            rest.push(formatInline(val, opts, styles, mediaState));
+          }
+        }
+        return rest.length > 0 ? `\u2022 ${col0} \u2014 ${rest.join(' \u00B7 ')}` : `\u2022 ${col0}`;
+      })
+      .join('\n');
+  }
+
+  // Default: 'cards' mode
+  const cardBlocks = rows.map((rowCells) => {
+    const title = formatCardRowTitle(rowCells[0] ?? '', opts, styles, mediaState);
+    const lines = [`\u2022 ${title}`];
+    const colCount = Math.max(headers.length, rowCells.length);
+    for (let c = 1; c < colCount; c++) {
+      const rawVal = (rowCells[c] ?? '').trim();
+      if (!rawVal) continue;
+      const formattedVal = formatInline(rawVal, opts, styles, mediaState);
+      const headerLabel = formattedHeaders[c] || '';
+      lines.push(headerLabel ? `  \u25E6 ${headerLabel}: ${formattedVal}` : `  \u25E6 ${formattedVal}`);
+    }
+    return lines.join('\n');
+  });
+
+  return cardBlocks.join('\n');
+}
+
+function replaceMarkdownTablesWithPlaceholders(text, fencedTokens) {
+  const lines = text.split('\n');
+  const out = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const headerLine = lines[i];
+    const sepLine = lines[i + 1];
+
+    if (
+      sepLine !== undefined &&
+      !isFencedPlaceholderLine(headerLine) &&
+      !/^[ \t]*>/.test(headerLine) &&
+      !isFencedPlaceholderLine(sepLine) &&
+      TABLE_SEPARATOR_REGEX.test(sepLine)
+    ) {
+      const parsedHeader = parseTableRow(headerLine);
+      if (parsedHeader.hasPipe && parsedHeader.cells.length >= 2 && isCandidateTableBodyLine(lines[i + 2])) {
+        const rows = [];
+        let j = i + 2;
+        while (j < lines.length && isCandidateTableBodyLine(lines[j])) {
+          rows.push(parseTableRow(lines[j]).cells);
+          j += 1;
+        }
+        out.push(
+          makePlaceholder(fencedTokens, {
+            type: 'table',
+            headers: parsedHeader.cells,
+            rows,
+          })
+        );
+        i = j;
+        continue;
+      }
+    }
+
+    out.push(headerLine);
+    i += 1;
+  }
+
+  return out.join('\n');
+}
+
+/**
+ * Converts Markdown, RTF, HTML, or Mermaid input into social-platform-compatible Unicode text.
  *
  * @param {string} markdown
- * @param {Partial<typeof DEFAULT_OPTIONS> & { mediaBaseName?: string, inputFormat?: 'auto' | 'markdown' | 'rtf' }} [options]
+ * @param {Partial<typeof DEFAULT_OPTIONS> & { mediaBaseName?: string, inputFormat?: 'auto' | 'markdown' | 'rtf' | 'html' | 'mermaid' }} [options]
  * @returns {string}
  */
 export function convertMarkdownToSkool(markdown, options = {}) {
@@ -552,7 +858,7 @@ export function convertMarkdownToSkool(markdown, options = {}) {
     text = stripLeadingFrontMatter(text);
   }
 
-  // Protect fenced code blocks (```) before line-by-line Markdown parsing.
+  // Protect fenced code blocks (```) before table detection and line-by-line Markdown parsing.
   const fencedTokens = [];
   text = text.replace(new RegExp(FENCED_CODE_REGEX.source, 'gm'), (fullMatch, info, body) => {
     if (opts.extractMedia && isMermaidFenceInfo(info)) {
@@ -569,12 +875,20 @@ export function convertMarkdownToSkool(markdown, options = {}) {
     return makePlaceholder(fencedTokens, { type: 'raw', value: replacement });
   });
 
+  if (opts.tables) {
+    text = replaceMarkdownTablesWithPlaceholders(text, fencedTokens);
+  }
+
   const lines = text.split('\n');
   const convertedLines = lines.map((line) => {
     if (line.startsWith(TOKEN_START) && line.endsWith(TOKEN_END)) {
       const idx = decodeTokenIndex(line.slice(TOKEN_START.length, -TOKEN_END.length));
-      if (fencedTokens[idx]) {
-        return fencedTokens[idx].value;
+      const tokenEntry = fencedTokens[idx];
+      if (tokenEntry) {
+        if (tokenEntry.type === 'table') {
+          return renderMarkdownTable(tokenEntry.headers, tokenEntry.rows, opts, styles, mediaState);
+        }
+        return tokenEntry.value;
       }
     }
     return convertLine(line, opts, styles, mediaState);
