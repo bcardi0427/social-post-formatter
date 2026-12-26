@@ -720,6 +720,7 @@ html[data-theme='dark'] .icon-moon {
 }
 
 .thread-card {
+  flex: 0 0 auto;
   background-color: var(--bg-surface);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
@@ -730,6 +731,7 @@ html[data-theme='dark'] .icon-moon {
 }
 
 .thread-card-header {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
