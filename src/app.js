@@ -567,7 +567,7 @@ function downloadAllSlides() {
   });
 }
 
-function renderSlidesView(rawInput) {
+function renderSlidesView(rawInput, inputFormat) {
   const inStats = getStats(rawInput);
   els.inputStats.textContent = `${fmtNum(inStats.chars)} chars · ${fmtNum(inStats.words)} words · ${fmtNum(inStats.lines)} lines`;
 
@@ -591,7 +591,14 @@ function renderSlidesView(rawInput) {
     return;
   }
 
-  const { pages, truncated, totalBeforeCap } = buildSlidePages(rawInput, {
+  const slideMarkdown =
+    inputFormat === 'rtf' || isRtfInput(rawInput)
+      ? parseRtfToMarkdown(rawInput).markdown
+      : inputFormat === 'html' || isHtmlInput(rawInput)
+        ? htmlToMarkdown(rawInput)
+        : rawInput;
+
+  const { pages, truncated, totalBeforeCap } = buildSlidePages(slideMarkdown, {
     format: state.slideFormat,
     maxSlides: MAX_SLIDES,
     stripFrontMatter: Boolean(state.enhancedOptions.stripFrontMatter),
@@ -667,7 +674,7 @@ function renderText() {
   updateInputFormatBadge(badgeLabel, badgeKind);
 
   if (state.target === 'slides') {
-    renderSlidesView(rawInput);
+    renderSlidesView(rawInput, inputFormat);
     return;
   }
 
