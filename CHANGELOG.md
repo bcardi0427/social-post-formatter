@@ -4,6 +4,15 @@ All notable changes to **Skool & Social Post Formatter** (`social-post-formatter
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] - 2026-12-26
+
+### Added
+- **Instagram & TikTok PNG Slide Cards (`src/slide-renderer.js`):** New zero-dependency **`Slides`** tab that turns Markdown/RTF/DOCX/HTML notes directly into high-resolution PNG carousel cards in the browser (100% client-side, zero uploads):
+  - 3 formats: **IG 4:5** (`1080×1350`), **TikTok 9:16** (`1080×1920`), and **Square 1:1** (`1080×1080`).
+  - 3 themes: **Dark**, **Light**, and **Gradient**.
+  - Optional `@handle` footer, automatic pagination (up to `10` slides), `1 / N` page pills, `Swipe →` hint, per-slide **Copy PNG** / **Download**, and **Download All PNGs**.
+- Added `src/slide-renderer.js` to `Dockerfile` and `deploy.ps1` (plus HTTP 200 smoke check) and unit tests in `tests/slide-renderer.test.js`.
+
 ## [2.0.1] - 2026-12-26
 
 ### Fixed

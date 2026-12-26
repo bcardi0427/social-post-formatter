@@ -29,6 +29,13 @@ import {
   imageBlobToPng,
   renderMermaidToPng,
 } from './mermaid-browser.js';
+import {
+  MAX_SLIDES,
+  SLIDE_FORMATS,
+  SLIDE_THEMES,
+  buildSlidePages,
+  renderSlideToDataUrl,
+} from './slide-renderer.js';
 
 const THEME_STORAGE_KEY = 'skool-formatter-theme';
 
@@ -135,6 +142,12 @@ const els = {
   linkStyleDash: document.getElementById('link-style-dash'),
   linkStyleBio: document.getElementById('link-style-bio'),
   linkStyleStrip: document.getElementById('link-style-strip'),
+  slideFormatSwitch: document.getElementById('slide-format-switch'),
+  slideThemeSwitch: document.getElementById('slide-theme-switch'),
+  slideHandleInput: document.getElementById('slide-handle-input'),
+  slidesOutputWrap: document.getElementById('slides-output-wrap'),
+  slidesWarning: document.getElementById('slides-warning'),
+  slidesGrid: document.getElementById('slides-grid'),
   themeToggle: document.getElementById('theme-toggle'),
   themeLabel: document.getElementById('theme-label'),
   strictNote: document.getElementById('strict-note'),
@@ -182,6 +195,10 @@ const state = {
   threadMode: false,
   xPremium: false,
   socialLinkStyle: 'dash',
+  slideFormat: 'ig',
+  slideTheme: 'dark',
+  slideHandle: '',
+  renderedSlides: [],
   richPasteEnabled: false,
   enhancedOptions: {
     tables: true,
@@ -311,7 +328,8 @@ function syncToggleButton(btn, active) {
 }
 
 function syncModeUI() {
-  const profile = resolveProfile(state.target);
+  const isSlides = state.target === 'slides';
+  const profile = resolveProfile(isSlides ? 'skool' : state.target);
   const isSkool = state.target === 'skool';
   const isStrict = isSkool && state.mode === 'strict';
 
@@ -322,10 +340,26 @@ function syncModeUI() {
   }
 
   els.skoolModeSwitch.hidden = !isSkool;
-  els.socialFontSwitch.hidden = isSkool;
-  els.threadModeSwitch.hidden = !profile.supportsThreads;
+  els.socialFontSwitch.hidden = isSkool || isSlides;
+  els.threadModeSwitch.hidden = isSlides || !profile.supportsThreads;
   els.xTierSwitch.hidden = state.target !== 'x';
-  els.linkStyleSwitch.hidden = !profile.supportsLinkInBio;
+  els.linkStyleSwitch.hidden = isSlides || !profile.supportsLinkInBio;
+
+  if (els.slideFormatSwitch) {
+    els.slideFormatSwitch.hidden = !isSlides;
+    for (const btn of els.slideFormatSwitch.querySelectorAll('button[data-slide-format]')) {
+      syncToggleButton(btn, btn.dataset.slideFormat === state.slideFormat);
+    }
+  }
+  if (els.slideThemeSwitch) {
+    els.slideThemeSwitch.hidden = !isSlides;
+    for (const btn of els.slideThemeSwitch.querySelectorAll('button[data-slide-theme]')) {
+      syncToggleButton(btn, btn.dataset.slideTheme === state.slideTheme);
+    }
+  }
+  if (els.slideHandleInput) {
+    els.slideHandleInput.hidden = !isSlides;
+  }
 
   syncToggleButton(els.modeEnhanced, state.mode !== 'strict');
   syncToggleButton(els.modeStrict, state.mode === 'strict');
@@ -344,10 +378,23 @@ function syncModeUI() {
   syncToggleButton(els.linkStyleStrip, state.socialLinkStyle === 'strip');
 
   els.strictNote.hidden = !isStrict;
-  els.modeIndicator.textContent = buildModeSummary(profile, isStrict);
-  els.outputHeading.textContent = `${profile.label} Unicode Output`;
-  els.outputHint.textContent = `Ready to paste into ${profile.label}`;
-  els.mediaHeading.textContent = `Diagrams & Images Ready for ${profile.label}`;
+  if (isSlides) {
+    const spec = SLIDE_FORMATS[state.slideFormat] || SLIDE_FORMATS.ig;
+    const theme = SLIDE_THEMES[state.slideTheme] || SLIDE_THEMES.dark;
+    els.modeIndicator.textContent = `Slides · ${spec.label} · ${theme.label}`;
+    els.outputHeading.textContent = 'PNG Slide Cards';
+    els.outputHint.textContent = `${spec.width}×${spec.height} · Ready to upload`;
+    els.mediaHeading.textContent = 'Diagrams & Images';
+    els.btnCopy.hidden = true;
+    els.btnDownload.textContent = 'Download All PNGs';
+  } else {
+    els.modeIndicator.textContent = buildModeSummary(profile, isStrict);
+    els.outputHeading.textContent = `${profile.label} Unicode Output`;
+    els.outputHint.textContent = `Ready to paste into ${profile.label}`;
+    els.mediaHeading.textContent = `Diagrams & Images Ready for ${profile.label}`;
+    els.btnCopy.hidden = false;
+    els.btnDownload.innerHTML = 'Download <code>.txt</code>';
+  }
 
   for (const key of OPTION_KEYS) {
     const checkbox = els.featureToggles.querySelector(`input[data-option="${key}"]`);
@@ -483,11 +530,152 @@ function renderThreadCards(posts, profile) {
   els.threadCardsWrap.appendChild(fragment);
 }
 
+function downloadDataUrl(dataUrl, filename) {
+  const link = document.createElement('a');
+  link.href = dataUrl;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}
+
+async function copyDataUrlToClipboard(dataUrl, btn) {
+  try {
+    const res = await fetch(dataUrl);
+    const blob = await res.blob();
+    await copyPngBlobToClipboard(blob);
+    const orig = btn.textContent;
+    btn.textContent = 'Copied!';
+    window.setTimeout(() => {
+      btn.textContent = orig;
+    }, 1500);
+  } catch {
+    const orig = btn.textContent;
+    btn.textContent = 'Copy Failed';
+    window.setTimeout(() => {
+      btn.textContent = orig;
+    }, 1800);
+  }
+}
+
+function downloadAllSlides() {
+  if (!state.renderedSlides || state.renderedSlides.length === 0) return;
+  state.renderedSlides.forEach((slide, idx) => {
+    window.setTimeout(() => {
+      downloadDataUrl(slide.dataUrl, slide.filename);
+    }, idx * 140);
+  });
+}
+
+function renderSlidesView(rawInput) {
+  const inStats = getStats(rawInput);
+  els.inputStats.textContent = `${fmtNum(inStats.chars)} chars · ${fmtNum(inStats.words)} words · ${fmtNum(inStats.lines)} lines`;
+
+  els.singleOutputWrap.hidden = true;
+  els.threadCardsWrap.hidden = true;
+  els.threadCardsWrap.replaceChildren();
+  els.slidesOutputWrap.hidden = false;
+  els.foldIndicator.hidden = true;
+  els.hashtagIndicator.hidden = true;
+  els.outputStats.classList.remove('is-over-limit', 'is-near-limit');
+
+  if (!rawInput.trim()) {
+    state.renderedSlides = [];
+    els.slidesWarning.hidden = true;
+    els.slidesGrid.replaceChildren();
+    const empty = document.createElement('p');
+    empty.className = 'thread-empty';
+    empty.textContent = 'Type, paste, or load a document on the left to generate PNG carousel slides.';
+    els.slidesGrid.appendChild(empty);
+    els.outputStats.textContent = '0 slides';
+    return;
+  }
+
+  const { pages, truncated, totalBeforeCap } = buildSlidePages(rawInput, {
+    format: state.slideFormat,
+    maxSlides: MAX_SLIDES,
+    stripFrontMatter: Boolean(state.enhancedOptions.stripFrontMatter),
+    obsidianCleanup: Boolean(state.enhancedOptions.obsidianCleanup),
+  });
+
+  if (truncated) {
+    els.slidesWarning.hidden = false;
+    els.slidesWarning.textContent = `Showing first ${MAX_SLIDES} of ${totalBeforeCap} slides (carousel limit). Trim the text or add --- breaks to fit more on each slide.`;
+  } else {
+    els.slidesWarning.hidden = true;
+  }
+
+  const baseName = getMediaBaseName();
+  const slides = pages.map((page) =>
+    renderSlideToDataUrl(page, {
+      format: state.slideFormat,
+      theme: state.slideTheme,
+      handle: state.slideHandle,
+      baseName,
+    })
+  );
+  state.renderedSlides = slides;
+
+  els.slidesGrid.replaceChildren();
+  const spec = SLIDE_FORMATS[state.slideFormat] || SLIDE_FORMATS.ig;
+
+  for (const slide of slides) {
+    const card = document.createElement('article');
+    card.className = 'slide-card';
+
+    const header = document.createElement('div');
+    header.className = 'slide-card-header';
+
+    const title = document.createElement('span');
+    title.className = 'slide-card-title';
+    title.textContent = slides.length > 1 ? `Slide ${slide.index} of ${slide.total}` : 'Slide Card';
+
+    const actions = document.createElement('div');
+    actions.className = 'slide-card-actions';
+
+    const copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.className = 'btn btn-secondary btn-sm';
+    copyBtn.textContent = 'Copy PNG';
+    copyBtn.addEventListener('click', () => copyDataUrlToClipboard(slide.dataUrl, copyBtn));
+
+    const dlBtn = document.createElement('button');
+    dlBtn.type = 'button';
+    dlBtn.className = 'btn btn-primary btn-sm';
+    dlBtn.textContent = 'Download';
+    dlBtn.addEventListener('click', () => downloadDataUrl(slide.dataUrl, slide.filename));
+
+    actions.append(copyBtn, dlBtn);
+    header.append(title, actions);
+
+    const img = document.createElement('img');
+    img.className = 'slide-card-img';
+    img.src = slide.dataUrl;
+    img.alt = `Generated slide ${slide.index} (${spec.width}×${spec.height})`;
+    img.loading = 'lazy';
+
+    card.append(header, img);
+    els.slidesGrid.appendChild(card);
+  }
+
+  els.outputStats.textContent = `${slides.length} slide${slides.length === 1 ? '' : 's'} · ${spec.width}×${spec.height} PNG`;
+}
+
 function renderText() {
   const rawInput = els.markdownInput.value;
-  const profile = resolveProfile(state.target);
   const { inputFormat, badgeLabel, badgeKind } = detectInputFormatInfo(rawInput);
   updateInputFormatBadge(badgeLabel, badgeKind);
+
+  if (state.target === 'slides') {
+    renderSlidesView(rawInput);
+    return;
+  }
+
+  els.slidesOutputWrap.hidden = true;
+  els.slidesGrid.replaceChildren();
+  state.renderedSlides = [];
+
+  const profile = resolveProfile(state.target);
 
   const output = convertMarkdownToSkool(rawInput, {
     ...getActiveOptions(),
@@ -1180,10 +1368,16 @@ function insertTextAtCursor(textarea, text) {
 
 function selectPlatform(nextTarget) {
   if (!nextTarget || nextTarget === state.target) return;
-  if (Array.isArray(PLATFORM_ORDER) && !PLATFORM_ORDER.includes(nextTarget)) return;
+  if (
+    nextTarget !== 'slides' &&
+    Array.isArray(PLATFORM_ORDER) &&
+    !PLATFORM_ORDER.includes(nextTarget)
+  ) {
+    return;
+  }
 
   state.target = nextTarget;
-  if (nextTarget !== 'skool') {
+  if (nextTarget !== 'skool' && nextTarget !== 'slides') {
     state.enhancedOptions.protectSocialTags = true;
   }
   if (nextTarget === 'x') {
@@ -1270,6 +1464,39 @@ function bindEvents() {
     syncModeUI();
     renderText();
   });
+
+  if (els.slideFormatSwitch) {
+    els.slideFormatSwitch.addEventListener('click', (event) => {
+      const btn =
+        event.target instanceof Element ? event.target.closest('button[data-slide-format]') : null;
+      if (!btn) return;
+      const fmt = btn.dataset.slideFormat;
+      if (!fmt || fmt === state.slideFormat) return;
+      state.slideFormat = fmt;
+      syncModeUI();
+      renderText();
+    });
+  }
+
+  if (els.slideThemeSwitch) {
+    els.slideThemeSwitch.addEventListener('click', (event) => {
+      const btn =
+        event.target instanceof Element ? event.target.closest('button[data-slide-theme]') : null;
+      if (!btn) return;
+      const theme = btn.dataset.slideTheme;
+      if (!theme || theme === state.slideTheme) return;
+      state.slideTheme = theme;
+      syncModeUI();
+      renderText();
+    });
+  }
+
+  if (els.slideHandleInput) {
+    els.slideHandleInput.addEventListener('input', () => {
+      state.slideHandle = els.slideHandleInput.value;
+      renderText();
+    });
+  }
 
   els.themeToggle.addEventListener('click', () => {
     const nextTheme = getCurrentTheme() === 'dark' ? 'light' : 'dark';
@@ -1395,6 +1622,10 @@ function bindEvents() {
   });
 
   els.btnDownload.addEventListener('click', () => {
+    if (state.target === 'slides') {
+      downloadAllSlides();
+      return;
+    }
     downloadOutputAsTxt();
   });
 

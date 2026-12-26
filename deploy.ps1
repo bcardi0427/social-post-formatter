@@ -34,6 +34,7 @@ try {
         "src/media.js",
         "src/converter.js",
         "src/mermaid-browser.js",
+        "src/slide-renderer.js",
         "src/app.js",
         "src/styles.css",
         "vendor/mermaid.min.js"
@@ -66,7 +67,7 @@ try {
     $hostOnly = ($RemoteHost -split "@")[-1]
     $baseUrl = "http://$hostOnly"
     Write-Host "Verifying HTTP 200 smoke checks on $baseUrl..."
-    foreach ($ep in @("/", "/src/app.js", "/src/converter.js", "/src/platforms.js", "/src/thread-splitter.js", "/src/docx-parser.js", "/src/rtf-parser.js", "/vendor/mermaid.min.js")) {
+    foreach ($ep in @("/", "/src/app.js", "/src/converter.js", "/src/platforms.js", "/src/thread-splitter.js", "/src/docx-parser.js", "/src/rtf-parser.js", "/src/slide-renderer.js", "/vendor/mermaid.min.js")) {
         $res = Invoke-WebRequest -Uri ($baseUrl + $ep) -UseBasicParsing -TimeoutSec 15
         if ($res.StatusCode -ne 200) {
             throw "Verification failed on $ep (HTTP $($res.StatusCode))."

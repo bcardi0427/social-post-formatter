@@ -1,6 +1,6 @@
 {
   "name": "social-post-formatter",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Zero-dependency Markdown, DOCX, RTF, HTML & Mermaid to Skool, Facebook, LinkedIn, X & Threads Unicode formatter with Auto-Thread Splitter, offline Mermaid-to-PNG export, static Web UI, and CLI",
   "type": "module",
   "private": true,

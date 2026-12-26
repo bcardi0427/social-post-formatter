@@ -19,7 +19,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="./src/styles.css?v=2.0.2">
+  <link rel="stylesheet" href="./src/styles.css?v=2.1.0">
 </head>
 <body>
   <div class="app-shell">
@@ -36,7 +36,7 @@
           <div class="brand-mark" aria-hidden="true">S</div>
           <div class="brand-text">
             <h1>Skool &amp; Social Post Formatter</h1>
-            <p class="brand-subtitle">Convert Markdown, RTF, DOCX, HTML &amp; Mermaid into copy-paste Unicode across 5 platforms</p>
+            <p class="brand-subtitle">Convert Markdown, RTF, DOCX, HTML &amp; Mermaid into Unicode posts, threads, or PNG slides</p>
           </div>
         </div>
 
@@ -109,6 +109,16 @@
             title="Format for Threads (500-char limit, #hashtag safe, Auto-Thread splitter)"
           >
             Threads
+          </button>
+          <button
+            type="button"
+            id="target-slides"
+            data-target="slides"
+            class="mode-btn"
+            aria-pressed="false"
+            title="Turn text into PNG carousel slides for Instagram (4:5), TikTok (9:16), or Square (1:1)"
+          >
+            Slides
           </button>
         </div>
 
@@ -235,6 +245,82 @@
               Strip URL
             </button>
           </div>
+
+          <div id="slide-format-switch" class="mode-switch sub-switch" role="group" aria-label="Slide aspect ratio" hidden>
+            <button
+              type="button"
+              id="slide-format-ig"
+              data-slide-format="ig"
+              class="mode-btn is-active"
+              aria-pressed="true"
+              title="Instagram Carousel (1080×1350, 4:5 portrait)"
+            >
+              IG 4:5
+            </button>
+            <button
+              type="button"
+              id="slide-format-tt"
+              data-slide-format="tt"
+              class="mode-btn"
+              aria-pressed="false"
+              title="TikTok Photo Mode (1080×1920, 9:16 vertical)"
+            >
+              TikTok 9:16
+            </button>
+            <button
+              type="button"
+              id="slide-format-sq"
+              data-slide-format="sq"
+              class="mode-btn"
+              aria-pressed="false"
+              title="Square Card (1080×1080, 1:1)"
+            >
+              Square
+            </button>
+          </div>
+
+          <div id="slide-theme-switch" class="mode-switch sub-switch" role="group" aria-label="Slide color theme" hidden>
+            <button
+              type="button"
+              id="slide-theme-dark"
+              data-slide-theme="dark"
+              class="mode-btn is-active"
+              aria-pressed="true"
+              title="Deep slate dark card theme"
+            >
+              Dark
+            </button>
+            <button
+              type="button"
+              id="slide-theme-light"
+              data-slide-theme="light"
+              class="mode-btn"
+              aria-pressed="false"
+              title="Clean white light card theme"
+            >
+              Light
+            </button>
+            <button
+              type="button"
+              id="slide-theme-gradient"
+              data-slide-theme="gradient"
+              class="mode-btn"
+              aria-pressed="false"
+              title="Indigo-violet gradient card theme"
+            >
+              Gradient
+            </button>
+          </div>
+
+          <input
+            type="text"
+            id="slide-handle-input"
+            class="slide-handle-input"
+            placeholder="@handle (optional)"
+            aria-label="Optional handle shown in slide footer"
+            maxlength="40"
+            hidden
+          >
         </div>
       </div>
     </header>
@@ -395,6 +481,11 @@
 
         <div id="thread-cards-wrap" class="thread-cards-wrap" aria-live="polite" hidden></div>
 
+        <div id="slides-output-wrap" class="slides-output-wrap" aria-live="polite" hidden>
+          <div id="slides-warning" class="slides-warning" hidden></div>
+          <div id="slides-grid" class="slides-grid"></div>
+        </div>
+
         <div class="pane-footer">
           <div class="footer-stats-group">
             <span id="output-stats" class="stats-text">0 chars · 0 lines</span>
@@ -447,7 +538,7 @@
       <div class="cheatsheet-header">
         <div>
           <h2 id="cheatsheet-heading">Supported Formatting &amp; Platform Rules</h2>
-          <p class="cheatsheet-subtitle">Baseline <code>skoo.li</code> parity, Enhanced Unicode transforms, multi-format document loaders, and 7 platform profiles.</p>
+          <p class="cheatsheet-subtitle">Baseline <code>skoo.li</code> parity, Enhanced Unicode transforms, multi-format document loaders, 5 text-first platforms, and IG/TikTok PNG Slides.</p>
         </div>
       </div>
 
@@ -569,6 +660,6 @@
     }
   </script>
   <script src="./vendor/mermaid.min.js" defer></script>
-  <script type="module" src="./src/app.js?v=2.0.2"></script>
+  <script type="module" src="./src/app.js?v=2.1.0"></script>
 </body>
 </html>

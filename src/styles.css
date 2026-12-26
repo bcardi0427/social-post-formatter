@@ -788,6 +788,94 @@ html[data-theme='dark'] .icon-moon {
   word-break: break-word;
 }
 
+/* IG / TikTok PNG Slide Cards View */
+.slide-handle-input {
+  height: 32px;
+  padding: 0 0.65rem;
+  font-size: 0.8rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  width: 155px;
+}
+
+.slide-handle-input:focus {
+  outline: 2px solid var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.slides-output-wrap {
+  flex: 1;
+  min-height: 410px;
+  max-height: 580px;
+  overflow-y: auto;
+  padding: 0.85rem 1rem;
+  background-color: var(--bg-input);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.slides-warning {
+  flex: 0 0 auto;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-warning);
+  border: 1px solid var(--border-warning);
+  color: var(--text-warning);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.slides-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 0.9rem;
+  align-content: start;
+}
+
+.slide-card {
+  flex: 0 0 auto;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.slide-card-header {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  padding: 0.45rem 0.65rem;
+  background-color: var(--bg-surface-alt);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.slide-card-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.slide-card-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.slide-card-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  background-color: #0b1120;
+}
+
 .drop-overlay {
   position: absolute;
   inset: 0;
