@@ -125,34 +125,64 @@ function stripYamlFrontMatter(text) {
 }
 
 /**
- * Strip inline Markdown markers into readable plain text for canvas rendering.
+ * Parse inline Markdown into styled text runs while preserving bold, italic,
+ * bold+italic, underline, strikethrough, and inline code for canvas rendering.
  */
-function cleanInlineMarkdown(raw, { obsidianCleanup = true } = {}) {
+export function parseInlineRuns(raw, { obsidianCleanup = true } = {}) {
   let s = String(raw || '');
   if (obsidianCleanup) {
-    // Obsidian image embeds are omitted from text cards
     s = s.replace(/!\[\[[^\]]+\]\]/g, '');
-    // [[Page|Label]] -> Label, [[Page]] -> Page
     s = s.replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2');
     s = s.replace(/\[\[([^\]]+)\]\]/g, '$1');
-    // ==highlight== -> highlight
     s = s.replace(/==([^=\n]+)==/g, '$1');
   }
-  // Remove inline Markdown images
   s = s.replace(/!\[[^\]]*\]\([^)]*\)/g, '');
-  // Links: [Label](url) -> Label
   s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1');
-  // Inline code backticks
-  s = s.replace(/`+([^`]+)`+/g, '$1');
-  // HTML tags like <u>...</u>
-  s = s.replace(/<\/?u>/gi, '');
-  // Bold / italic / strikethrough markers
-  s = s.replace(/(\*\*\*|___)(.*?)\1/g, '$2');
-  s = s.replace(/(\*\*|__)(.*?)\1/g, '$2');
-  s = s.replace(/~~(.*?)~~/g, '$1');
-  s = s.replace(/(?<!\*)\*([^*\n]+)\*(?!\*)/g, '$1');
-  s = s.replace(/(?<![a-zA-Z0-9])_([^_\n]+)_(?![a-zA-Z0-9])/g, '$1');
-  return s.replace(/[ \t]+/g, ' ').trim();
+
+  const runs = [];
+  const tokenRegex =
+    /(`+([^`]+)`+|<u>([\s\S]*?)<\/u>|\*\*\*([^*]+?)\*\*\*|___([^_]+?)___|\*\*([^*]+?)\*\*|__([^_]+?)__|~~([^~]+?)~~|(?<!\*)\*([^*\n]+?)\*(?!\*)|(?<![a-zA-Z0-9])_([^_\n]+?)_(?![a-zA-Z0-9]))/gi;
+
+  let lastIndex = 0;
+  for (const match of s.matchAll(tokenRegex)) {
+    const start = match.index ?? 0;
+    if (start > lastIndex) {
+      runs.push({ text: s.slice(lastIndex, start), bold: false, italic: false, code: false, strike: false, underline: false });
+    }
+    if (match[2] !== undefined) {
+      runs.push({ text: match[2], bold: false, italic: false, code: true, strike: false, underline: false });
+    } else if (match[3] !== undefined) {
+      for (const sub of parseInlineRuns(match[3], { obsidianCleanup: false })) {
+        runs.push({ ...sub, underline: true });
+      }
+    } else if (match[4] !== undefined || match[5] !== undefined) {
+      runs.push({ text: match[4] ?? match[5], bold: true, italic: true, code: false, strike: false, underline: false });
+    } else if (match[6] !== undefined || match[7] !== undefined) {
+      runs.push({ text: match[6] ?? match[7], bold: true, italic: false, code: false, strike: false, underline: false });
+    } else if (match[8] !== undefined) {
+      runs.push({ text: match[8], bold: false, italic: false, code: false, strike: true, underline: false });
+    } else if (match[9] !== undefined || match[10] !== undefined) {
+      runs.push({ text: match[9] ?? match[10], bold: false, italic: true, code: false, strike: false, underline: false });
+    }
+    lastIndex = start + match[0].length;
+  }
+
+  if (lastIndex < s.length) {
+    runs.push({ text: s.slice(lastIndex), bold: false, italic: false, code: false, strike: false, underline: false });
+  }
+
+  return runs.filter((r) => r.text.length > 0);
+}
+
+/**
+ * Strip inline Markdown markers into readable plain text for canvas pagination estimates.
+ */
+function cleanInlineMarkdown(raw, { obsidianCleanup = true } = {}) {
+  return parseInlineRuns(raw, { obsidianCleanup })
+    .map((r) => r.text)
+    .join('')
+    .replace(/[ \t]+/g, ' ')
+    .trim();
 }
 
 /**
@@ -196,8 +226,11 @@ export function parseMarkdownForSlides(
 
   const flushPara = () => {
     if (paraBuf.length === 0) return;
-    const text = cleanInlineMarkdown(paraBuf.join(' '), { obsidianCleanup });
-    if (text) blocks.push({ type: 'p', text });
+    const raw = paraBuf.join(' ').replace(/[ \t]+/g, ' ').trim();
+    const text = cleanInlineMarkdown(raw, { obsidianCleanup });
+    if (text) {
+      blocks.push({ type: 'p', text, runs: parseInlineRuns(raw, { obsidianCleanup }) });
+    }
     paraBuf = [];
   };
 
@@ -247,16 +280,22 @@ export function parseMarkdownForSlides(
     const quoteMatch = trimmed.match(/^>+\s*(.*)$/);
     if (quoteMatch) {
       flushPara();
-      const text = cleanInlineMarkdown(quoteMatch[1], { obsidianCleanup });
-      if (text) blocks.push({ type: 'quote', text });
+      const raw = quoteMatch[1].trim();
+      const text = cleanInlineMarkdown(raw, { obsidianCleanup });
+      if (text) {
+        blocks.push({ type: 'quote', text, runs: parseInlineRuns(raw, { obsidianCleanup }) });
+      }
       continue;
     }
 
     const bulletMatch = trimmed.match(/^(?:[-*+]|\d+\.)\s+(.*)$/);
     if (bulletMatch) {
       flushPara();
-      const text = cleanInlineMarkdown(bulletMatch[1], { obsidianCleanup });
-      if (text) blocks.push({ type: 'bullet', text });
+      const raw = bulletMatch[1].trim();
+      const text = cleanInlineMarkdown(raw, { obsidianCleanup });
+      if (text) {
+        blocks.push({ type: 'bullet', text, runs: parseInlineRuns(raw, { obsidianCleanup }) });
+      }
       continue;
     }
 
@@ -393,6 +432,101 @@ function wrapTextCanvas(ctx, text, maxWidth) {
 }
 
 /**
+ * Word-wrap styled inline runs onto HTML5 canvas lines and draw each run with its
+ * exact bold / italic / bold+italic / code / underline / strikethrough styling.
+ */
+function drawStyledRuns(
+  ctx,
+  runs,
+  startX,
+  startY,
+  maxWidth,
+  { fontSize, lineHeight, fontFamily, color, codeBg, codeText, baseBold = false, baseItalic = false }
+) {
+  const getFont = (run) => {
+    if (run.code) {
+      return `500 ${Math.round(fontSize * 0.86)}px ui-monospace, SFMono-Regular, Consolas, monospace`;
+    }
+    const italic = run.italic || baseItalic;
+    const bold = run.bold || baseBold;
+    return `${italic ? 'italic ' : ''}${bold ? '700 ' : '400 '}${fontSize}px ${fontFamily}`;
+  };
+
+  // Split runs into word and whitespace pieces while preserving style flags
+  const pieces = [];
+  for (const run of runs) {
+    const tokens = run.text.match(/\s+|\S+/g) || [];
+    for (const tok of tokens) {
+      const isSpace = /^\s+$/.test(tok);
+      pieces.push({ ...run, text: isSpace ? ' ' : tok, isSpace });
+    }
+  }
+
+  // Build wrapped lines
+  const lines = [[]];
+  let lineWidth = 0;
+
+  for (const piece of pieces) {
+    ctx.font = getFont(piece);
+    const w = ctx.measureText(piece.text).width;
+    const currentLine = lines[lines.length - 1];
+
+    if (piece.isSpace) {
+      if (currentLine.length > 0 && lineWidth + w <= maxWidth) {
+        currentLine.push({ ...piece, width: w });
+        lineWidth += w;
+      }
+      continue;
+    }
+
+    if (currentLine.length > 0 && lineWidth + w > maxWidth) {
+      // Trim trailing space on previous line
+      while (currentLine.length > 0 && currentLine[currentLine.length - 1].isSpace) {
+        currentLine.pop();
+      }
+      lines.push([{ ...piece, width: w }]);
+      lineWidth = w;
+    } else {
+      currentLine.push({ ...piece, width: w });
+      lineWidth += w;
+    }
+  }
+
+  // Draw each line
+  let y = startY;
+  for (const line of lines) {
+    while (line.length > 0 && line[line.length - 1].isSpace) {
+      line.pop();
+    }
+    let x = startX;
+    for (const piece of line) {
+      ctx.font = getFont(piece);
+      if (piece.code && !piece.isSpace) {
+        ctx.fillStyle = codeBg;
+        ctx.beginPath();
+        ctx.roundRect(x - 4, y + 2, piece.width + 8, fontSize + 10, 8);
+        ctx.fill();
+        ctx.fillStyle = codeText;
+      } else {
+        ctx.fillStyle = color;
+      }
+      ctx.fillText(piece.text, x, y);
+
+      if (piece.underline && !piece.isSpace) {
+        ctx.fillRect(x, y + fontSize + 4, piece.width, 3);
+      }
+      if (piece.strike && !piece.isSpace) {
+        ctx.fillRect(x, y + Math.round(fontSize * 0.56), piece.width, 3);
+      }
+      x += piece.width;
+    }
+    y += lineHeight;
+  }
+
+  return y;
+}
+
+/**
  * Render a single slide page onto a newly created HTML5 <canvas> and return a PNG data URL.
  * Browser-only.
  */
@@ -497,27 +631,33 @@ export function renderSlideToDataUrl(
       ctx.font = `400 ${spec.bodyFontSize}px system-ui, -apple-system, "Segoe UI", sans-serif`;
       ctx.fillStyle = palette.accent;
       ctx.fillText('•', innerX, y);
-      ctx.fillStyle = palette.text;
-      const lines = wrapTextCanvas(ctx, block.text, innerW - 38);
-      for (const line of lines) {
-        ctx.fillText(line, innerX + 38, y);
-        y += spec.bodyLineHeight;
-      }
+      const runs = block.runs || [{ text: block.text, bold: false, italic: false, code: false, strike: false, underline: false }];
+      y = drawStyledRuns(ctx, runs, innerX + 38, y, innerW - 38, {
+        fontSize: spec.bodyFontSize,
+        lineHeight: spec.bodyLineHeight,
+        fontFamily: 'system-ui, -apple-system, "Segoe UI", sans-serif',
+        color: palette.text,
+        codeBg: palette.codeBg,
+        codeText: palette.codeText,
+      });
       y += Math.round(spec.blockGap * 0.65);
     } else if (block.type === 'quote') {
-      ctx.font = `italic 500 ${spec.bodyFontSize}px Georgia, "Times New Roman", serif`;
-      const lines = wrapTextCanvas(ctx, block.text, innerW - 44);
-      const qHeight = lines.length * spec.bodyLineHeight;
+      const startY = y;
+      const runs = block.runs || [{ text: block.text, bold: false, italic: true, code: false, strike: false, underline: false }];
+      const nextY = drawStyledRuns(ctx, runs, innerX + 34, y, innerW - 44, {
+        fontSize: spec.bodyFontSize,
+        lineHeight: spec.bodyLineHeight,
+        fontFamily: 'Georgia, "Times New Roman", serif',
+        color: palette.muted,
+        codeBg: palette.codeBg,
+        codeText: palette.codeText,
+        baseItalic: true,
+      });
       ctx.fillStyle = palette.quoteBar;
       ctx.beginPath();
-      ctx.roundRect(innerX, y + 6, 8, Math.max(24, qHeight - 10), 4);
+      ctx.roundRect(innerX, startY + 6, 8, Math.max(24, nextY - startY - 10), 4);
       ctx.fill();
-      ctx.fillStyle = palette.muted;
-      for (const line of lines) {
-        ctx.fillText(line, innerX + 34, y);
-        y += spec.bodyLineHeight;
-      }
-      y += Math.round(spec.blockGap * 0.8);
+      y = nextY + Math.round(spec.blockGap * 0.8);
     } else if (block.type === 'code') {
       const fontSize = Math.round(spec.bodyFontSize * 0.72);
       const lineH = Math.round(spec.bodyLineHeight * 0.78);
@@ -536,13 +676,15 @@ export function renderSlideToDataUrl(
       }
       y += boxH + Math.round(spec.blockGap * 0.6);
     } else {
-      ctx.font = `400 ${spec.bodyFontSize}px system-ui, -apple-system, "Segoe UI", sans-serif`;
-      ctx.fillStyle = palette.text;
-      const lines = wrapTextCanvas(ctx, block.text, innerW);
-      for (const line of lines) {
-        ctx.fillText(line, innerX, y);
-        y += spec.bodyLineHeight;
-      }
+      const runs = block.runs || [{ text: block.text, bold: false, italic: false, code: false, strike: false, underline: false }];
+      y = drawStyledRuns(ctx, runs, innerX, y, innerW, {
+        fontSize: spec.bodyFontSize,
+        lineHeight: spec.bodyLineHeight,
+        fontFamily: 'system-ui, -apple-system, "Segoe UI", sans-serif',
+        color: palette.text,
+        codeBg: palette.codeBg,
+        codeText: palette.codeText,
+      });
       y += spec.blockGap;
     }
   }

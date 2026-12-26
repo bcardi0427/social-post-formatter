@@ -5,6 +5,7 @@ import {
   SLIDE_FORMATS,
   SLIDE_THEMES,
   buildSlidePages,
+  parseInlineRuns,
   parseMarkdownForSlides,
   wrapTextByChars,
 } from '../src/slide-renderer.js';
@@ -68,4 +69,20 @@ test('slide-renderer: paginates long posts and caps at MAX_SLIDES with truncated
 test('slide-renderer: wrapTextByChars breaks at word boundaries', () => {
   const lines = wrapTextByChars('one two three four five six', 10);
   assert.deepEqual(lines, ['one two', 'three four', 'five six']);
+});
+
+test('slide-renderer: parseInlineRuns preserves bold, italic, bold+italic, code, underline, and strike', () => {
+  const runs = parseInlineRuns(
+    'Plain **Tiktok** and **Instagram** for ***Facebook*** with *tip*, `cli`, <u>note</u>, and ~~old~~.'
+  );
+  const byText = (t) => runs.find((r) => r.text === t);
+  assert.equal(byText('Tiktok')?.bold, true);
+  assert.equal(byText('Tiktok')?.italic, false);
+  assert.equal(byText('Instagram')?.bold, true);
+  assert.equal(byText('Facebook')?.bold, true);
+  assert.equal(byText('Facebook')?.italic, true);
+  assert.equal(byText('tip')?.italic, true);
+  assert.equal(byText('cli')?.code, true);
+  assert.equal(byText('note')?.underline, true);
+  assert.equal(byText('old')?.strike, true);
 });
