@@ -61,7 +61,7 @@ const SAMPLE_INLINE_BADGE =
 
 const MERMAID_SAMPLE_MARKDOWN = `# Automating Social Posts from Markdown
 
-When a post includes **Mermaid diagrams** or **images**, \`skool-formatter\` renders them into crisp PNG files ready to upload across all 7 platforms.
+When a post includes **Mermaid diagrams** or **images**, \`skool-formatter\` renders them into crisp PNG files ready to upload across all 5 platforms.
 
 ## Publishing Workflow
 
@@ -87,7 +87,7 @@ const RTF_SAMPLE = `{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0 Arial;}{\\f1 Consolas;}}
 Here\\rquote s a quick sample written in \\b RTF\\b0  with \\i italic\\i0 , \\ul underline\\ulnone , \\strike strikethrough\\strike0 , and \\f1 inline_code\\f0 .\\par
 \\par
 \\pard\\fs30\\b Highlights\\b0\\fs24\\par
-\\bullet  Works seamlessly across Skool, Facebook, LinkedIn, X, TikTok, Instagram & Threads #Community\\par
+\\bullet  Works seamlessly across Skool, Facebook, LinkedIn, X & Threads #Community\\par
 \\bullet  Check the guide at {\\field{\\*\\fldinst{HYPERLINK "https://socialpostformatter.app"}}{\\fldrslt{Skool & Social Formatter}}}\\par
 \\par
 ---\\par
@@ -222,7 +222,7 @@ function resolveProfile(target = state.target) {
       charLimit: null,
       altCharLimit: null,
       supportsThreads: target === 'x' || target === 'threads',
-      supportsLinkInBio: target === 'tiktok' || target === 'instagram',
+      supportsLinkInBio: false,
     }
   );
 }
@@ -561,10 +561,7 @@ function renderText() {
   const showHashtags =
     output.length > 0 &&
     state.target !== 'skool' &&
-    (state.target === 'instagram' ||
-      state.target === 'tiktok' ||
-      diag.hashtagLimit !== null ||
-      diag.hashtagCount > 0);
+    (diag.hashtagLimit !== null || diag.hashtagCount > 0);
 
   if (showHashtags) {
     els.hashtagIndicator.hidden = false;

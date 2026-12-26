@@ -1,11 +1,11 @@
 ---
 name: skool-formatter
-description: Convert Markdown, Word (.docx), RTF, HTML, or Mermaid (.mmd) files and snippets into Unicode posts/threads for Skool, Facebook, LinkedIn, X (Twitter), TikTok, Instagram, and Threads—with Auto-Thread splitting, Table-to-Card conversion, Obsidian wikilink cleanup, and 2x Mermaid PNG + embedded image extraction via the local skool-formatter CLI.
+description: Convert Markdown, Word (.docx), RTF, HTML, or Mermaid (.mmd) files and snippets into Unicode posts/threads for Skool, Facebook, LinkedIn, X (Twitter), and Threads—with Auto-Thread splitting, Table-to-Card conversion, Obsidian wikilink cleanup, and 2x Mermaid PNG + embedded image extraction via the local skool-formatter CLI.
 ---
 
 # Skool & Social Post Formatter Skill (v2.0)
 
-Social platforms (**Skool**, **Facebook**, **LinkedIn**, **X / Twitter**, **TikTok**, **Instagram**, and **Threads**) do not render raw Markdown (`**bold**`, `# Heading`, pipe tables, or Mermaid code), Word `.docx`, raw HTML, or RTF in posts and comments—but they render Mathematical Alphanumeric Unicode characters, box-drawing dividers, and uploaded PNG/image attachments. Use the local `skool-formatter` CLI to convert documents or snippets into platform-tailored Unicode posts (or numbered threads) and extract upload-ready images.
+Social platforms (**Skool**, **Facebook**, **LinkedIn**, **X / Twitter**, and **Threads**) do not render raw Markdown (`**bold**`, `# Heading`, pipe tables, or Mermaid code), Word `.docx`, raw HTML, or RTF in posts and comments—but they render Mathematical Alphanumeric Unicode characters, box-drawing dividers, and uploaded PNG/image attachments. Use the local `skool-formatter` CLI to convert documents or snippets into platform-tailored Unicode posts (or numbered threads) and extract upload-ready images.
 
 ## Supported Targets & Shorthands
 
@@ -15,8 +15,6 @@ Social platforms (**Skool**, **Facebook**, **LinkedIn**, **X / Twitter**, **TikT
 | **Facebook** | `--target facebook` | `--fb`, `--facebook` | Modern Sans, `Label — url` preview links, plain `#hashtags`/`@mentions`, `18× ━` dividers |
 | **LinkedIn** | `--target linkedin` | `--li`, `--linkedin` | Modern Sans (`3,000` cap, ~210 fold), `Label — url`, plain `#hashtags`/`@mentions` |
 | **X (Twitter)** | `--target x` | `--x`, `--twitter` | `280` weighted cap (`t.co` URL = 23 chars), plain `$CASHTAGS`/`#tags`/`@mentions`, `--thread` |
-| **TikTok** | `--target tiktok` | `--tt`, `--tiktok` | `2,200` cap, `#tag`/`@mention` safety, pairs well with `--link-style bio` |
-| **Instagram** | `--target instagram` | `--ig`, `--instagram` | `2,200` cap (`30` `#tags`), `#tag`/`@mention` safety, pairs well with `--link-style bio` |
 | **Threads** | `--target threads` | `--threads` | `500` cap, `#tag`/`@mention` safety, `--thread` Auto-Thread Splitter (`1/N`) |
 
 ## Quick Commands
@@ -45,9 +43,8 @@ node "F:\AntiGravity Sources\skool-formatter\src\cli.js" "<path-to-post.html>" -
 ### Control Links, Tables, and Obsidian Syntax
 
 ```bash
-# Replace non-clickable URLs on Instagram / TikTok with "Label (link in bio)" (auto|parens|dash|bio|strip)
-node "F:\AntiGravity Sources\skool-formatter\src\cli.js" "<path-to-post.md>" --ig --link-style bio --copy
-node "F:\AntiGravity Sources\skool-formatter\src\cli.js" "<path-to-post.md>" --tt --link-style strip --copy
+# Replace Markdown URLs with "Label (link in bio)" or strip them (auto|parens|dash|bio|strip)
+node "F:\AntiGravity Sources\skool-formatter\src\cli.js" "<path-to-post.md>" --li --link-style bio --copy
 
 # Format Markdown or DOCX tables as bulleted cards (default) or compact one-line rows (or --no-tables)
 node "F:\AntiGravity Sources\skool-formatter\src\cli.js" "<path-to-post.md>" --li --table-style compact --copy

@@ -2,7 +2,7 @@
 
 A fast, zero-dependency **Markdown, Word (`.docx`), RTF, HTML & Mermaid to Multi-Platform Social Unicode Formatter** with a 100% client-side browser Web UI, Auto-Thread Splitter, offline **Mermaid-to-PNG** rendering, Node.js CLI, and Antigravity skill.
 
-Converts Markdown (including Obsidian notes and GFM tables), Microsoft Word (`.docx`), Rich Text Format (`.rtf`), HTML (`.html` / `.htm`), or Mermaid (`.mmd` / `.mermaid`) into Mathematical Alphanumeric Unicode symbols, mobile-safe dividers, and numbered threads tailored for **Skool**, **Facebook**, **LinkedIn**, **X (Twitter)**, **TikTok**, **Instagram**, and **Threads**.
+Converts Markdown (including Obsidian notes and GFM tables), Microsoft Word (`.docx`), Rich Text Format (`.rtf`), HTML (`.html` / `.htm`), or Mermaid (`.mmd` / `.mermaid`) into Mathematical Alphanumeric Unicode symbols, mobile-safe dividers, and numbered threads tailored for **Skool**, **Facebook**, **LinkedIn**, **X (Twitter)**, and **Threads**.
 
 - **Live Web App:** https://socialpostformatter.app
 - **Repository:** https://github.com/bcardi0427/social-post-formatter
@@ -13,13 +13,11 @@ Converts Markdown (including Obsidian notes and GFM tables), Microsoft Word (`.d
 ## Features
 
 - **100% Client-Side & Zero-Dependency:** Zero build step, zero runtime `npm` packages, zero backend database—even binary `.docx` ZIP decompression (`DecompressionStream('deflate-raw')`) and 2× Mermaid PNG rendering run entirely in browser memory.
-- **7 Target Platforms (`src/platforms.js`):**
+- **5 Text-First Target Platforms (`src/platforms.js`):**
   - **Skool:** **Enhanced Skool** *(default)* or **Strict `skoo.li`** exact parity (`30× ─` dividers, `Label (url)` links).
   - **Facebook:** **Modern Sans** *(default)* or **Classic Serif**, `63,206`-char cap, ~140-char `"See more"` fold badge, `Label — url` link preview formatting, plain `#hashtag`/`@mention` protection, `18× ━` mobile dividers.
   - **LinkedIn:** `3,000`-char cap, ~210-char / 3-line fold hint, clean professional Sans/Serif emphasis, `#hashtag`/`@mention` protection.
   - **X (Twitter):** `280`-char Free / `25,000`-char Premium cap, accurate **`t.co` 23-character URL weighting**, 2-char emoji weighting, plain-ASCII `$CASHTAG` (`$AAPL`, `$BTC`) + `#hashtag`/`@mention` protection, and **Auto-Thread Splitter**.
-  - **TikTok:** `2,200`-char cap, ~100-char fold hint, `#hashtag`/`@mention` safety, and 1-click **`Link in Bio`** toggle (`Label (link in bio)`).
-  - **Instagram:** `2,200`-char cap, ~125-char fold hint, `30 #hashtag` limit tracker, and **`Link in Bio`** link formatting options.
   - **Threads:** `500`-char cap, `#hashtag`/`@mention` protection, and **Auto-Thread Splitter (`1/N`)**.
 - **Auto-Thread Splitter (`src/thread-splitter.js`):**
   - Automatically splits long **X** (`280`) and **Threads** (`500`) posts at paragraph, bullet/line, or sentence boundaries (never slicing mid-word, mid-URL, or mid-emoji) with `1/N` post counters and individual one-click **Copy Post** cards.
@@ -84,10 +82,6 @@ node src/cli.js path/to/draft.docx --li --copy
 # Convert a long post into an X (Twitter) numbered thread (respects t.co 23-char URLs & $CASHTAGS)
 node src/cli.js path/to/thread.md --x --thread --copy
 
-# Convert for Instagram or TikTok using "link in bio" link formatting
-node src/cli.js path/to/launch.md --ig --link-style bio --copy
-node src/cli.js path/to/caption.md --tt --link-style bio --copy
-
 # Convert an HTML export into a numbered Threads post series
 node src/cli.js path/to/export.html --threads --thread -o threads-posts.txt
 
@@ -109,13 +103,11 @@ cat post.md | node src/cli.js --li --copy
 | Flag | Description |
 |---|---|
 | `[file]` | Input `.md`, `.docx`, `.rtf`, `.html`, `.mmd`, or `.txt` path; reads `stdin` if omitted or `-` |
-| `--target <platform>` | `skool` *(default)*, `facebook`, `linkedin`, `x`, `tiktok`, `instagram`, or `threads` |
+| `--target <platform>` | `skool` *(default)*, `facebook`, `linkedin`, `x`, or `threads` |
 | `--skool` | Shorthand for `--target skool` |
 | `--fb`, `--facebook` | Shorthand for `--target facebook` |
 | `--li`, `--linkedin` | Shorthand for `--target linkedin` |
 | `--x`, `--twitter` | Shorthand for `--target x` |
-| `--tt`, `--tiktok` | Shorthand for `--target tiktok` |
-| `--ig`, `--instagram` | Shorthand for `--target instagram` |
 | `--threads` | Shorthand for `--target threads` |
 | `--thread` / `--no-thread` | Split output into numbered `1/N` thread posts joined by `--- [Post Break] ---` |
 | `--sans` / `--serif` | Override emphasis font style (`Modern Sans` or `Classic Serif`) |
@@ -148,8 +140,6 @@ cat post.md | node src/cli.js --li --copy
 | **Facebook** | `63,206` | ~`140` chars | Modern Sans | `Label — url` | `#tags` `@mentions` | — |
 | **LinkedIn** | `3,000` | ~`210` chars / 3 lines | Modern Sans | `Label — url` | `#tags` `@mentions` | — |
 | **X (Twitter)** | `280` *(25K Prem.)* | `280` (`t.co` = 23) | Modern Sans | `Label — url` | `#tags` `@mentions` `$CASH` | Yes (`1/N`) |
-| **TikTok** | `2,200` | ~`100` chars | Modern Sans | `Label — url` *(+ Bio toggle)* | `#tags` `@mentions` | — |
-| **Instagram** | `2,200` | ~`125` chars (`30` `#tags`) | Modern Sans | `Label — url` *(+ Bio toggle)* | `#tags` `@mentions` | — |
 | **Threads** | `500` | `500` chars | Modern Sans | `Label — url` | `#tags` `@mentions` | Yes (`1/N`) |
 
 ---

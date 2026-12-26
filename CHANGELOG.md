@@ -4,6 +4,15 @@ All notable changes to **Skool & Social Post Formatter** (`social-post-formatter
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.1] - 2026-12-26
+
+### Fixed
+- **Auto-Thread Card Collapse (`src/styles.css`):** Added `flex: 0 0 auto` to `.thread-card` and `.thread-card-header` so large threads (e.g., 70+ cards) stay at full readable height inside `.thread-cards-wrap` instead of being squashed by flexbox.
+- **Cache-Busting (`index.html`):** Added `?v=2.0.2` query strings to `./src/styles.css` and `./src/app.js` so browsers and CDNs fetch updated UI fixes immediately.
+
+### Removed
+- **TikTok & Instagram Targets:** Focused the platform bar on the 5 text-first social platforms (**Skool**, **Facebook**, **LinkedIn**, **X / Twitter**, and **Threads**) since TikTok and Instagram require video/image uploads rather than standalone text posts.
+
 ## [2.0.0] - 2026-12-25
 
 ### Added

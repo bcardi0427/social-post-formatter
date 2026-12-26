@@ -31,8 +31,6 @@ test('platforms: PLATFORM_ORDER and all 7 PLATFORM_PROFILES match v2 contract', 
     'facebook',
     'linkedin',
     'x',
-    'tiktok',
-    'instagram',
     'threads',
   ]);
 
@@ -57,20 +55,6 @@ test('platforms: PLATFORM_ORDER and all 7 PLATFORM_PROFILES match v2 contract', 
   assert.equal(PLATFORM_PROFILES.x.divider, '\u2501'.repeat(12));
   assert.equal(PLATFORM_PROFILES.x.protectCashtags, true);
   assert.equal(PLATFORM_PROFILES.x.supportsThreads, true);
-
-  assert.equal(PLATFORM_PROFILES.tiktok.charLimit, 2200);
-  assert.equal(PLATFORM_PROFILES.tiktok.altCharLimit, 4000);
-  assert.equal(PLATFORM_PROFILES.tiktok.foldChars, 100);
-  assert.equal(PLATFORM_PROFILES.tiktok.foldLines, 2);
-  assert.equal(PLATFORM_PROFILES.tiktok.supportsLinkInBio, true);
-  assert.equal(PLATFORM_PROFILES.tiktok.divider, '\u2501'.repeat(14));
-
-  assert.equal(PLATFORM_PROFILES.instagram.charLimit, 2200);
-  assert.equal(PLATFORM_PROFILES.instagram.foldChars, 125);
-  assert.equal(PLATFORM_PROFILES.instagram.foldLines, 3);
-  assert.equal(PLATFORM_PROFILES.instagram.hashtagLimit, 30);
-  assert.equal(PLATFORM_PROFILES.instagram.supportsLinkInBio, true);
-  assert.equal(PLATFORM_PROFILES.instagram.divider, '\u2501'.repeat(16));
 
   assert.equal(PLATFORM_PROFILES.threads.charLimit, 500);
   assert.equal(PLATFORM_PROFILES.threads.supportsThreads, true);
@@ -139,45 +123,31 @@ test('X platform: t.co 23-char URL weighting, twitter-text v3 emoji/math weights
   assert.equal(premiumDiag.remaining, 24700);
 });
 
-test('TikTok & Instagram: linkStyle (dash default, bio, strip, parens) and Instagram 30-hashtag diagnostics', () => {
+test('linkStyle (dash default, bio, strip, parens) and hashtag counting', () => {
   const md = 'Grab [My Free Template](https://socialpostformatter.app/template) today!';
 
-  // Default on TikTok and Instagram is 'dash'
+  // Default on social targets is 'dash'
   assert.equal(
-    convertSocialPost(md, { target: 'instagram' }),
+    convertSocialPost(md, { target: 'linkedin' }),
     'Grab My Free Template \u2014 https://socialpostformatter.app/template today!'
   );
   assert.equal(
-    convertSocialPost(md, { target: 'tiktok', linkStyle: 'bio' }),
+    convertSocialPost(md, { target: 'linkedin', linkStyle: 'bio' }),
     'Grab My Free Template (link in bio) today!'
   );
   assert.equal(
-    convertSocialPost(md, { target: 'instagram', linkStyle: 'strip' }),
+    convertSocialPost(md, { target: 'linkedin', linkStyle: 'strip' }),
     'Grab My Free Template today!'
   );
   assert.equal(
-    convertSocialPost(md, { target: 'instagram', linkStyle: 'parens' }),
+    convertSocialPost(md, { target: 'linkedin', linkStyle: 'parens' }),
     'Grab My Free Template (https://socialpostformatter.app/template) today!'
   );
 
-  // Hashtag counting ignores URL fragments and flags > 30 tags on Instagram
+  // Hashtag counting ignores URL fragments
   const thirtyTags = Array.from({ length: 30 }, (_, i) => `#tag${i + 1}`).join(' ');
   const withAnchorUrl = `https://example.com/page#not_a_tag ${thirtyTags}`;
   assert.equal(countHashtags(withAnchorUrl), 30);
-
-  const igOk = getPlatformDiagnostics(withAnchorUrl, { target: 'instagram' });
-  assert.equal(igOk.hashtagCount, 30);
-  assert.equal(igOk.hashtagLimit, 30);
-  assert.equal(igOk.overHashtagLimit, false);
-
-  const igOver = getPlatformDiagnostics(`${withAnchorUrl} #tag31`, { target: 'instagram' });
-  assert.equal(igOver.hashtagCount, 31);
-  assert.equal(igOver.overHashtagLimit, true);
-
-  // TikTok altCharLimit (4000) and fold diagnostics (~100 chars)
-  const ttDiag = getPlatformDiagnostics('a'.repeat(120), { target: 'tiktok', useAltLimit: true });
-  assert.equal(ttDiag.charLimit, 4000);
-  assert.equal(ttDiag.foldInfo?.folds, true);
 });
 
 test('LinkedIn: 3,000-char limit and ~210-char / 3-line fold diagnostics', () => {

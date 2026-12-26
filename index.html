@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Skool &amp; Social Post Formatter — Multi-Platform Markdown, RTF &amp; DOCX Unicode Converter</title>
-  <meta name="description" content="Convert Markdown, RTF, Word .docx, HTML, or Mermaid into copy-paste Unicode for Skool, Facebook, LinkedIn, X, TikTok, Instagram, and Threads—with table cards, Obsidian wikilink cleanup, and auto-thread splitting, 100% local and client-side.">
+  <meta name="description" content="Convert Markdown, RTF, Word .docx, HTML, or Mermaid into copy-paste Unicode for Skool, Facebook, LinkedIn, X, and Threads—with table cards, Obsidian wikilink cleanup, and auto-thread splitting, 100% local and client-side.">
   <link rel="canonical" href="https://socialpostformatter.app/">
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
   <script>
@@ -19,7 +19,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="./src/styles.css?v=2.0.1">
+  <link rel="stylesheet" href="./src/styles.css?v=2.0.2">
 </head>
 <body>
   <div class="app-shell">
@@ -36,7 +36,7 @@
           <div class="brand-mark" aria-hidden="true">S</div>
           <div class="brand-text">
             <h1>Skool &amp; Social Post Formatter</h1>
-            <p class="brand-subtitle">Convert Markdown, RTF, DOCX, HTML &amp; Mermaid into copy-paste Unicode across 7 platforms</p>
+            <p class="brand-subtitle">Convert Markdown, RTF, DOCX, HTML &amp; Mermaid into copy-paste Unicode across 5 platforms</p>
           </div>
         </div>
 
@@ -99,26 +99,6 @@
             title="Format for X / Twitter (280 weighted chars or 25K Premium, 23-char t.co URLs, $CASHTAG safe, Auto-Thread)"
           >
             X
-          </button>
-          <button
-            type="button"
-            id="target-tiktok"
-            data-target="tiktok"
-            class="mode-btn"
-            aria-pressed="false"
-            title="Format for TikTok captions (2,200-char limit, ~100-char fold check, Link in Bio option)"
-          >
-            TikTok
-          </button>
-          <button
-            type="button"
-            id="target-instagram"
-            data-target="instagram"
-            class="mode-btn"
-            aria-pressed="false"
-            title="Format for Instagram captions (2,200-char limit, 30 #hashtag limit, ~125-char fold check, Link in Bio option)"
-          >
-            Instagram
           </button>
           <button
             type="button"
@@ -565,9 +545,9 @@
               <td class="unicode-sample">DOCX → MD · [📷 Attach Diagram 1]</td>
             </tr>
             <tr>
-              <td><span class="badge badge-social">7 Platforms</span></td>
-              <td>Skool · Facebook · LinkedIn · X · TikTok · Instagram · Threads</td>
-              <td>Live char &amp; weighted <code>t.co</code> meters, <em>&ldquo;see more&rdquo;</em> fold check, <code>#tag</code> / <code>$CASH</code> protection &amp; <code>30 #tags</code> cap</td>
+              <td><span class="badge badge-social">5 Platforms</span></td>
+              <td>Skool · Facebook · LinkedIn · X · Threads</td>
+              <td>Live char &amp; weighted <code>t.co</code> meters, <em>&ldquo;see more&rdquo;</em> fold check &amp; <code>#tag</code> / <code>$CASH</code> protection</td>
               <td class="unicode-sample">214 / 280 · Fits above &ldquo;see more&rdquo; · #AI $AAPL</td>
             </tr>
             <tr>
@@ -589,6 +569,6 @@
     }
   </script>
   <script src="./vendor/mermaid.min.js" defer></script>
-  <script type="module" src="./src/app.js"></script>
+  <script type="module" src="./src/app.js?v=2.0.2"></script>
 </body>
 </html>

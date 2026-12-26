@@ -29,20 +29,17 @@ const HELP_TEXT = `Usage: social-format [file] [options]
        skool-format [file] [options]
 
 Convert Markdown, Word (.docx), RTF, HTML, or Mermaid (.mmd) into Unicode text
-formatted for Skool, Facebook, LinkedIn, X (Twitter), TikTok, Instagram, or
-Threads—and extract/render Mermaid diagrams and embedded images into an
+formatted for Skool, Facebook, LinkedIn, X (Twitter), or Threads—and
+extract/render Mermaid diagrams and embedded images into an
 upload-ready folder.
 Reads from [file], or from stdin when [file] is omitted or "-".
 
 Target Platforms:
-  --target <platform>        skool (default), facebook, linkedin, x, tiktok,
-                             instagram, or threads
+  --target <platform>        skool (default), facebook, linkedin, x, or threads
   --skool                    Shortcut for --target skool
   --fb, --facebook           Shortcut for --target facebook
   --li, --linkedin           Shortcut for --target linkedin
   --x, --twitter             Shortcut for --target x
-  --tt, --tiktok             Shortcut for --target tiktok
-  --ig, --instagram          Shortcut for --target instagram
   --threads                  Shortcut for --target threads
 
 Formatting & Thread Options:
@@ -77,7 +74,6 @@ Examples:
   node src/cli.js post.md --copy
   node src/cli.js draft.docx --li --copy
   node src/cli.js thread.md --x --thread --copy
-  node src/cli.js launch.md --ig --link-style bio --copy
   node src/cli.js post.rtf --fb --table-style compact --copy
   node src/cli.js architecture.mmd --linkedin --media-dir ./upload-assets --copy
   node src/cli.js export.html --threads --thread -o threads-posts.txt
@@ -155,10 +151,6 @@ function parseArgs(argv) {
       opts.target = 'linkedin';
     } else if (arg === '--x' || arg === '--twitter') {
       opts.target = 'x';
-    } else if (arg === '--tt' || arg === '--tiktok') {
-      opts.target = 'tiktok';
-    } else if (arg === '--ig' || arg === '--instagram') {
-      opts.target = 'instagram';
     } else if (arg === '--threads') {
       opts.target = 'threads';
     } else if (arg === '--target') {
